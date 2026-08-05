@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["routing_schema_version", "report_sha256", "report_schema_version",
+               "model_revisions", "metrics", "threshold_version", "decision", "created_at"],
+  "properties": {
+    "routing_schema_version": {"const": 1},
+    "report_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "report_schema_version": {"const": 1},
+    "model_revisions": {
+      "type": "object",
+      "required": ["qwen25", "qwen3"],
+      "properties": {
+        "qwen25": {"type": "object", "required": ["model", "report", "sha256"],
+                   "properties": {"model": {"type": "string"}, "report": {"type": "string"},
+                                  "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+                   "additionalProperties": false},
+        "qwen3": {"type": "object", "required": ["model", "report", "sha256"],
+                  "properties": {"model": {"type": "string"}, "report": {"type": "string"},
+                                 "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}},
+                  "additionalProperties": false}
+      },
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "required": ["fatal_qwen25", "fatal_qwen3", "support_qwen25", "support_qwen3",
+                   "unsupported_qwen25", "unsupported_qwen3", "coverage_qwen25",
+                   "coverage_qwen3", "agreement_qwen25", "agreement_qwen3"],
+      "properties": {
+        "fatal_qwen25": {"type": "number"},
+        "fatal_qwen3": {"type": "number"},
+        "support_qwen25": {"type": "number"},
+        "support_qwen3": {"type": "number"},
+        "unsupported_qwen25": {"type": "number"},
+        "unsupported_qwen3": {"type": "number"},
+        "coverage_qwen25": {"type": "number"},
+        "coverage_qwen3": {"type": "number"},
+        "agreement_qwen25": {"type": "number"},
+        "agreement_qwen3": {"type": "number"}
+      },
+      "additionalProperties": false
+    },
+    "threshold_version": {"const": 1},
+    "decision": {"enum": ["qwen3", "qwen2.5"]},
+    "created_at": {"type": "string"}
+  },
+  "additionalProperties": false
+}
