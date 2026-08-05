@@ -150,3 +150,70 @@ learning-companion/
 ├── tests/                 # 后端测试（unittest）
 └── data/                  # SQLite 与上传文件（运行时生成，不入库）
 ```
+
+---
+
+## Qwen3 评估与路由（Todo 6）
+
+> 结论：当前保留 **Qwen2.5-32B-AWQ** 为已验证批处理模型。A/B 结果见
+> `docs/evaluation/qwen2.5-vs-qwen3.md`（stub 模式演示三臂流程）与
+> `docs/evaluation/routing-decision.json`（`scripts/validate_routing_decision.py` 重算校验）。
+
+### Qwen3-32B-AWQ 磁盘预检与下载
+
+```bash
+# 预检：磁盘需 ≥24GB，空闲 VRAM ≥12GB
+bash scripts/qwen3_experiment.sh preflight
+
+# 下载（hf-mirror）
+export HF_ENDPOINT=https://hf-mirror.com
+/opt/venv/bin/python -m huggingface_hub.commands.huggingface_cli download \
+  Qwen/Qwen3-32B-AWQ --local-dir /persistent/models/Qwen3-32B-AWQ
+```
+
+### 顺序实验与恢复（自动还原 incumbent）
+
+```bash
+# 在 :8001 上把 Qwen2.5-32B-AWQ 换成 Qwen3 跑评测；EXIT trap 自动恢复并做四重身份校验
+bash scripts/qwen3_experiment.sh run --model-port 8001 \
+  --model-dir /persistent/models/Qwen3-32B-AWQ \
+  --served-name Qwen3-32B-AWQ --descriptor-out /tmp/experiment.json
+
+# 三臂 A/B（stub 确定性模式；live 需先下载 Qwen3）
+bash scripts/run_model_eval.sh --all --mode stub
+
+# 校验路由决策（重算 digest + 决策，不信任存储字段）
+python scripts/validate_routing_decision.py docs/evaluation/routing-decision.json
+```
+
+### 所选模型配置
+
+| 角色 | 模型 | 端口 | 说明 |
+|---|---|---|---|
+| 对话层 | Qwen2.5-14B-AWQ | :8000 | 交互 |
+| 批处理层（已验证） | Qwen2.5-32B-AWQ | :8001 | 抽取/评分 |
+| 路由决策 | `docs/evaluation/routing-decision.json` | — | 决定 verified 提取/评分路由；14B 仅预览 |
+
+### 数据库备份 / 重置 / 恢复
+
+```bash
+# 备份（SQLite online backup + 逻辑 digest 清单，含 artifact sha256）
+bash scripts/manage_learning_db.sh backup --db data/learning.db --artifact-out /tmp/backup-path.txt
+
+# 验证备份完整性
+bash scripts/manage_learning_db.sh verify "$(cat /tmp/backup-path.txt)"
+
+# 门控重置（需通过备份验证 + 路由决策验证双门控；失败自动回滚）
+bash scripts/manage_learning_db.sh reset \
+  --backup "$(cat /tmp/backup-path.txt)" \
+  --routing docs/evaluation/routing-decision.json
+
+# 恢复
+bash scripts/manage_learning_db.sh restore "$(cat /tmp/backup-path.txt)" --to data/learning.db
+```
+
+### 本地保证（LOCAL-ONLY）
+
+- 全部模型调用走 `127.0.0.1`（vLLM），无任何云端 API；`scripts/audit_local_endpoints.py` 强制。
+- `scripts/smoke_local.sh` 一键冒烟：API 健康 + stats/garden/SPA 回退 200。
+- 一次性可复现环境：`scripts/bootstrap_disposable_env.sh`（复制 worktree + 证据树 + E2E_BASE_URL 注入 + 原子导出）。

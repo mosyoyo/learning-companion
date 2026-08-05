@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["evidence_schema_version", "todo", "required_artifacts", "excluded_artifacts", "created_at"],
+  "properties": {
+    "evidence_schema_version": {"const": 1},
+    "todo": {"type": "string"},
+    "required_artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "kind", "producer_todo", "expected_command", "validation_rule"],
+        "properties": {
+          "path": {"type": "string"},
+          "kind": {"enum": ["file", "dir"]},
+          "producer_todo": {"type": "integer"},
+          "expected_command": {"type": "string"},
+          "validation_rule": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "excluded_artifacts": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "created_at": {"type": "string"}
+  },
+  "additionalProperties": false
+}

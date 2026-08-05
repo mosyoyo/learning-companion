@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["verdict_schema_version", "verifier_id", "result", "checks", "created_at"],
+  "properties": {
+    "verdict_schema_version": {"const": 1},
+    "verifier_id": {"type": "string"},
+    "result": {"enum": ["APPROVED", "CHANGES_REQUESTED"]},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "status", "evidence"],
+        "properties": {
+          "name": {"type": "string"},
+          "status": {"type": "string"},
+          "evidence": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "created_at": {"type": "string"}
+  },
+  "additionalProperties": false
+}

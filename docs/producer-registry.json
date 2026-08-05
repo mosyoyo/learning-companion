@@ -1,0 +1,311 @@
+{
+  "producer_registry_schema_version": 1,
+  "rows": [
+    {
+      "artifact": "docs/service-descriptor.schema.json",
+      "owner": 1,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/service-descriptor.schema.json\"))'",
+      "tamper_command": "echo x >> docs/service-descriptor.schema.json"
+    },
+    {
+      "artifact": "scripts/verify_restoration.sh",
+      "owner": 1,
+      "acceptance_command": "bash -n scripts/verify_restoration.sh",
+      "tamper_command": "echo x >> scripts/verify_restoration.sh"
+    },
+    {
+      "artifact": "scripts/qwen3_experiment.sh",
+      "owner": 1,
+      "acceptance_command": "bash -n scripts/qwen3_experiment.sh",
+      "tamper_command": "echo x >> scripts/qwen3_experiment.sh"
+    },
+    {
+      "artifact": "scripts/start_incumbent_model.sh",
+      "owner": 1,
+      "acceptance_command": "bash -n scripts/start_incumbent_model.sh",
+      "tamper_command": "echo x >> scripts/start_incumbent_model.sh"
+    },
+    {
+      "artifact": "scripts/capture_service_descriptor.sh",
+      "owner": 1,
+      "acceptance_command": "bash -n scripts/capture_service_descriptor.sh",
+      "tamper_command": "echo x >> scripts/capture_service_descriptor.sh"
+    },
+    {
+      "artifact": "docs/domain-contract.md",
+      "owner": 2,
+      "acceptance_command": "test -s docs/domain-contract.md",
+      "tamper_command": "echo x >> docs/domain-contract.md"
+    },
+    {
+      "artifact": "scripts/plan_lint.py",
+      "owner": 2,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/plan_lint.py",
+      "tamper_command": "echo x >> scripts/plan_lint.py"
+    },
+    {
+      "artifact": "app/drain.py",
+      "owner": 3,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile app/drain.py",
+      "tamper_command": "echo x >> app/drain.py"
+    },
+    {
+      "artifact": "scripts/manage_learning_db.sh",
+      "owner": 3,
+      "acceptance_command": "bash -n scripts/manage_learning_db.sh",
+      "tamper_command": "echo x >> scripts/manage_learning_db.sh"
+    },
+    {
+      "artifact": "scripts/assert_drain_released.py",
+      "owner": 3,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/assert_drain_released.py",
+      "tamper_command": "echo x >> scripts/assert_drain_released.py"
+    },
+    {
+      "artifact": "db/migrations/0001_initial.sql",
+      "owner": 3,
+      "acceptance_command": "test -s db/migrations/0001_initial.sql",
+      "tamper_command": "echo x >> db/migrations/0001_initial.sql"
+    },
+    {
+      "artifact": "scripts/canonicalize_schema.py",
+      "owner": 3,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/canonicalize_schema.py",
+      "tamper_command": "echo x >> scripts/canonicalize_schema.py"
+    },
+    {
+      "artifact": "docs/target-schema.sql",
+      "owner": 3,
+      "acceptance_command": "test -s docs/target-schema.sql",
+      "tamper_command": "echo x >> docs/target-schema.sql"
+    },
+    {
+      "artifact": "tests/fixtures/golden-target-schema.sql",
+      "owner": 3,
+      "acceptance_command": "test -s tests/fixtures/golden-target-schema.sql",
+      "tamper_command": "echo x >> tests/fixtures/golden-target-schema.sql"
+    },
+    {
+      "artifact": "tests/fixtures/golden-target-schema.sha256",
+      "owner": 3,
+      "acceptance_command": "test -s tests/fixtures/golden-target-schema.sha256",
+      "tamper_command": "echo x >> tests/fixtures/golden-target-schema.sha256"
+    },
+    {
+      "artifact": "docs/report-schema.json",
+      "owner": 5,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/report-schema.json\"))'",
+      "tamper_command": "echo x >> docs/report-schema.json"
+    },
+    {
+      "artifact": "scripts/run_eval.py",
+      "owner": 5,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/run_eval.py",
+      "tamper_command": "echo x >> scripts/run_eval.py"
+    },
+    {
+      "artifact": "scripts/validate_eval_report.py",
+      "owner": 5,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_eval_report.py",
+      "tamper_command": "echo x >> scripts/validate_eval_report.py"
+    },
+    {
+      "artifact": "scripts/audit_contracts.sh",
+      "owner": 5,
+      "acceptance_command": "bash -n scripts/audit_contracts.sh",
+      "tamper_command": "echo x >> scripts/audit_contracts.sh"
+    },
+    {
+      "artifact": "docs/openapi-snapshot.json",
+      "owner": 5,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/openapi-snapshot.json\"))'",
+      "tamper_command": "echo x >> docs/openapi-snapshot.json"
+    },
+    {
+      "artifact": "eval/fixtures/manifest.json",
+      "owner": 5,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"eval/fixtures/manifest.json\"))'",
+      "tamper_command": "echo x >> eval/fixtures/manifest.json"
+    },
+    {
+      "artifact": "eval/fixtures/golden-valid-response.json",
+      "owner": 5,
+      "acceptance_command": "test -s eval/fixtures/golden-valid-response.json",
+      "tamper_command": "echo x >> eval/fixtures/golden-valid-response.json"
+    },
+    {
+      "artifact": "eval/fixtures/golden-malformed-response.json",
+      "owner": 5,
+      "acceptance_command": "test -s eval/fixtures/golden-malformed-response.json",
+      "tamper_command": "echo x >> eval/fixtures/golden-malformed-response.json"
+    },
+    {
+      "artifact": "scripts/run_model_eval.sh",
+      "owner": 6,
+      "acceptance_command": "bash -n scripts/run_model_eval.sh",
+      "tamper_command": "echo x >> scripts/run_model_eval.sh"
+    },
+    {
+      "artifact": "scripts/make_stub_report.py",
+      "owner": 6,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/make_stub_report.py",
+      "tamper_command": "echo x >> scripts/make_stub_report.py"
+    },
+    {
+      "artifact": "scripts/decide_routing.py",
+      "owner": 6,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/decide_routing.py",
+      "tamper_command": "echo x >> scripts/decide_routing.py"
+    },
+    {
+      "artifact": "scripts/compare_logical_digests.py",
+      "owner": 6,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/compare_logical_digests.py",
+      "tamper_command": "echo x >> scripts/compare_logical_digests.py"
+    },
+    {
+      "artifact": "docs/routing-decision.schema.json",
+      "owner": 6,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/routing-decision.schema.json\"))'",
+      "tamper_command": "echo x >> docs/routing-decision.schema.json"
+    },
+    {
+      "artifact": "scripts/validate_routing_decision.py",
+      "owner": 6,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_routing_decision.py",
+      "tamper_command": "echo x >> scripts/validate_routing_decision.py"
+    },
+    {
+      "artifact": "scripts/bootstrap_study_fixture.py",
+      "owner": 7,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/bootstrap_study_fixture.py",
+      "tamper_command": "echo x >> scripts/bootstrap_study_fixture.py"
+    },
+    {
+      "artifact": "scripts/api_journey.sh",
+      "owner": 8,
+      "acceptance_command": "bash -n scripts/api_journey.sh",
+      "tamper_command": "echo x >> scripts/api_journey.sh"
+    },
+    {
+      "artifact": "web/playwright.config.ts",
+      "owner": 9,
+      "acceptance_command": "test -s web/playwright.config.ts",
+      "tamper_command": "echo x >> web/playwright.config.ts"
+    },
+    {
+      "artifact": "scripts/audit_plan_evidence.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/audit_plan_evidence.py",
+      "tamper_command": "echo x >> scripts/audit_plan_evidence.py"
+    },
+    {
+      "artifact": "scripts/validate_evidence_manifest.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_evidence_manifest.py",
+      "tamper_command": "echo x >> scripts/validate_evidence_manifest.py"
+    },
+    {
+      "artifact": "scripts/audit_local_endpoints.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/audit_local_endpoints.py",
+      "tamper_command": "echo x >> scripts/audit_local_endpoints.py"
+    },
+    {
+      "artifact": "scripts/bootstrap_disposable_env.sh",
+      "owner": 11,
+      "acceptance_command": "bash -n scripts/bootstrap_disposable_env.sh",
+      "tamper_command": "echo x >> scripts/bootstrap_disposable_env.sh"
+    },
+    {
+      "artifact": "scripts/manage_disposable_model.sh",
+      "owner": 11,
+      "acceptance_command": "bash -n scripts/manage_disposable_model.sh",
+      "tamper_command": "echo x >> scripts/manage_disposable_model.sh"
+    },
+    {
+      "artifact": "docs/baseline-gate.schema.json",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/baseline-gate.schema.json\"))'",
+      "tamper_command": "echo x >> docs/baseline-gate.schema.json"
+    },
+    {
+      "artifact": "scripts/validate_baseline_gate.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_baseline_gate.py",
+      "tamper_command": "echo x >> scripts/validate_baseline_gate.py"
+    },
+    {
+      "artifact": "scripts/produce_baseline_gate.sh",
+      "owner": 11,
+      "acceptance_command": "bash -n scripts/produce_baseline_gate.sh",
+      "tamper_command": "echo x >> scripts/produce_baseline_gate.sh"
+    },
+    {
+      "artifact": "scripts/run_clean_readme.sh",
+      "owner": 11,
+      "acceptance_command": "bash -n scripts/run_clean_readme.sh",
+      "tamper_command": "echo x >> scripts/run_clean_readme.sh"
+    },
+    {
+      "artifact": "scripts/validate_clean_readme.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_clean_readme.py",
+      "tamper_command": "echo x >> scripts/validate_clean_readme.py"
+    },
+    {
+      "artifact": "docs/verdict.schema.json",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/verdict.schema.json\"))'",
+      "tamper_command": "echo x >> docs/verdict.schema.json"
+    },
+    {
+      "artifact": "scripts/validate_verdict.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_verdict.py",
+      "tamper_command": "echo x >> scripts/validate_verdict.py"
+    },
+    {
+      "artifact": "eval/evidence-manifest.json",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"eval/evidence-manifest.json\"))'",
+      "tamper_command": "echo x >> eval/evidence-manifest.json"
+    },
+    {
+      "artifact": "docs/required-artifacts.md",
+      "owner": 11,
+      "acceptance_command": "test -s docs/required-artifacts.md",
+      "tamper_command": "echo x >> docs/required-artifacts.md"
+    },
+    {
+      "artifact": "docs/expected-producer-artifacts.json",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/expected-producer-artifacts.json\"))'",
+      "tamper_command": "echo x >> docs/expected-producer-artifacts.json"
+    },
+    {
+      "artifact": "docs/producer-registry.json",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -c 'import json; json.load(open(\"docs/producer-registry.json\"))'",
+      "tamper_command": "echo x >> docs/producer-registry.json"
+    },
+    {
+      "artifact": "scripts/validate_producer_registry.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/validate_producer_registry.py",
+      "tamper_command": "echo x >> scripts/validate_producer_registry.py"
+    },
+    {
+      "artifact": "scripts/smoke_local.sh",
+      "owner": 11,
+      "acceptance_command": "bash -n scripts/smoke_local.sh",
+      "tamper_command": "echo x >> scripts/smoke_local.sh"
+    },
+    {
+      "artifact": "scripts/test_final_infra.py",
+      "owner": 11,
+      "acceptance_command": "/opt/venv/bin/python -m py_compile scripts/test_final_infra.py",
+      "tamper_command": "echo x >> scripts/test_final_infra.py"
+    }
+  ]
+}

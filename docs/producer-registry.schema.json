@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["producer_registry_schema_version", "rows"],
+  "properties": {
+    "producer_registry_schema_version": {"const": 1},
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["artifact", "owner", "acceptance_command", "tamper_command"],
+        "properties": {
+          "artifact": {"type": "string"},
+          "owner": {"type": "integer"},
+          "acceptance_command": {"type": "string"},
+          "tamper_command": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

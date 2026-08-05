@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["baseline_schema_version", "schema_hash", "endpoint_health",
+               "web_build_ok", "created_at"],
+  "properties": {
+    "baseline_schema_version": {"const": 1},
+    "schema_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "endpoint_health": {
+      "type": "object",
+      "required": ["model_8001", "api_8510"],
+      "properties": {
+        "model_8001": {"type": "string"},
+        "api_8510": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "web_build_ok": {"type": "boolean"},
+    "created_at": {"type": "string"}
+  },
+  "additionalProperties": false
+}

@@ -199,3 +199,30 @@ npm run build                # 生产构建
 - 14B AWQ：单独 26.4 / 共存 26.5 tok/s（零衰减）
 - 32B AWQ：单独 12.5 / 共存 12.5 tok/s（零衰减）
 - 4bit 比 bf16 快 2.1 倍；双模型共存 42GB/48GB
+
+---
+
+## 模块 11：最终基础设施与产品文档（Todo 11）✅ 完成
+
+### 做了什么
+- **证据清单**：`eval/evidence-manifest.json`（62 项必需工件 + 11 个任务证据目录，schema `docs/evidence-manifest.schema.json`，与 fixture manifest 严格区分），`docs/required-artifacts.md` 规范映射表。
+- **Producer Registry**：`docs/producer-registry.json`（**51 行，唯一路径 51**，schema `docs/producer-registry.schema.json`）+ `docs/expected-producer-artifacts.json`；`scripts/validate_producer_registry.py` 做 schema/计数/owner/缺失/删除证明校验。
+- **递归哈希语法**：`F-record = path NUL "F" NUL 64hex LF`、`D-record = path NUL "D" NUL LF`；字节字典序聚合；`tests/fixtures/hash-trees/` 金标准树（single-file/nested/empty-root/empty-dir/nested-empty-dirs/nfc-collision/byte-order-names/crlf-path-reject/symlink-reject）+ `.expected`/`.aggregate` 金标准字节。
+- **一次性环境**：`scripts/bootstrap_disposable_env.sh`（worktree 复制 + 证据树预拷贝 + E2E_BASE_URL 注入 + 原子导出含 fsync/sha256 + 拆除不变式：live PID/端口不动、before 证据文件哈希不变）；`scripts/manage_disposable_model.sh` 停止/重启一次性模型端点。
+- **基线门**：`docs/baseline-gate.schema.json` + `scripts/produce_baseline_gate.sh`（schema_hash 重算 + 真实 curl 端点探测 + web build）+ `scripts/validate_baseline_gate.py`（**schema_hash 从不信任存储字段**）。
+- **最终验证器**：`audit_plan_evidence.py`（从实际文件推导各 Todo 状态）、`validate_evidence_manifest.py`、`audit_local_endpoints.py`（AST/命名赋值审计，忽略注释，非本地 URL 失败）、`validate_verdict.py`、`run_clean_readme.sh` + `validate_clean_readme.py`、`smoke_local.sh`、`test_final_infra.py`（聚合自测 23 用例）。
+- **文档**：README 增加 Qwen3 预检/下载/顺序实验/恢复、所选模型配置、备份/重置/恢复、LOCAL-ONLY 保证；评估方法论与实验结论。
+
+### 踩的坑
+1. `drain._write_count` 共享 `.tmp` 文件名在并发 writer（三个 viewport 全并行）下 `os.replace` 竞态 → `FileNotFoundError` 500。修复：唯一 `mkstemp` 临时文件 + 计数器 EX flock（`_CounterLock`）串行化读-改-写。
+2. `produce_baseline_gate.sh` 双 heredoc 同定界符歧义 + shell `true` 注入 Python。修复：单一 heredoc + `PY_WEB_OK` 转换。
+3. `audit_local_endpoints.py` 注释剥离 `//.*$` 会截断 URL 内的 `//`。修复：字符串感知的行注释剥离 + 块注释先行。
+4. SPA fallback 的 catch-all 路由以 `text/html` 返回 JS 资源导致 MIME 错误。修复：先挂载 `/assets` StaticFiles。
+5. router.ts `route` 为创建时快照，SPA 导航后 switch 仍渲染旧视图。修复：改为 getter 每次重解析 pathname。
+6. 提取 worker 每 tick 只处理一条 queued run，积压导致新导入数分钟不验证。修复：tick 内排空全部 queued。
+
+### 如何验证
+- `python scripts/test_final_infra.py` → 23 tests OK（含删除证明循环、baseline tamper、drain 状态用例、fresh-skill 篡改、local-endpoints 拒/受夹具、哈希树金标准）。
+- `python scripts/validate_evidence_manifest.py --manifest eval/evidence-manifest.json` → EVIDENCE_OK。
+- `python scripts/validate_producer_registry.py --registry docs/producer-registry.json --inventory docs/expected-producer-artifacts.json` → REGISTRY_OK (51/51)。
+- `python scripts/audit_plan_evidence.py --manifest eval/evidence-manifest.json --evidence .omo/evidence/qwen3-learning-flow` → AUDIT_OK。

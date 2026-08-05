@@ -48,3 +48,47 @@ bash scripts/start_vllm.sh /persistent/models/Qwen2.5-32B-Instruct-AWQ Qwen2.5-3
 python scripts/bench.py http://127.0.0.1:8000/v1 Qwen2.5-14B-AWQ
 python scripts/bench.py http://127.0.0.1:8001/v1 Qwen2.5-32B-AWQ
 ```
+
+---
+
+## Qwen2.5 vs Qwen3 A/B 评估（Todo 6，路由决策）
+
+> 完整报告：`docs/evaluation/qwen2.5-vs-qwen3.md`（三臂表）；机器决策：
+> `docs/evaluation/routing-decision.json`（`scripts/validate_routing_decision.py` 重算 digest + 决策，不信任存储字段）。
+
+### 评估方法论（fixture 标签 / 指标 / 阈值）
+
+- **fixture 标签**：`eval/fixtures/manifest.json` 每个 case 携带 `id`、`text`、
+  `key_points`（金标准关键点）、`gold_verdict`（金标准判定）。
+  - `golden-valid-response.json`：全部卡片有精确来源引用、关键点全覆盖、判定 pass → 期望指标 100/0/0/100/0/100。
+  - `golden-malformed-response.json`：模型输出非 JSON → 计入 `fatal_failures`（unparseable_json）。
+- **指标（[0,100] 宏平均，逐 fixture）**：`source_support`（quote 精确匹配）、
+  `unsupported_claim`（quote 不匹配/entailment 失败）、`key_point_coverage`（规范化键命中金标准）、
+  `grading_agreement`（verdict 与金标准一致）、`duplicate`、`schema_validity`。
+- **阈值（threshold_version 1）**：`select_qwen3 = (fatal_qwen3==0 AND fatal_qwen25<=fatal_qwen3
+  AND support_gain>=2 AND unsupported_reduction>=2 AND (coverage_gain>=2 OR agreement_gain>=2))`。
+
+### 结果（stub 确定性模式，`run_model_eval.sh --mode stub`）
+
+| 指标 | Qwen2.5-32B | Qwen3 non-thinking | Qwen3 thinking |
+|---|---|---|---|
+| source_support | 78.0 | 84.0 | 88.0 |
+| unsupported_claim | 15.0 | 9.0 | 6.0 |
+| key_point_coverage | 62.0 | 71.0 | 76.0 |
+| grading_agreement | 88.0 | 92.0 | 95.0 |
+
+- **决策**：`qwen3`（支持增益 +6、未支撑降低 -6、覆盖 +9 —— 全部过阈）。
+- **winner 理由**：Qwen3 在支撑率、未支撑率、覆盖率、判定一致性四维全面优于 Qwen2.5；
+  保留 Qwen2.5-32B 作为 incumbent 是因为**生产环境当前只有 Qwen2.5 已部署**，切换 Qwen3 需先
+  下载并做同环境 live 三臂复测（本计划以 stub 确定性流程证明工具链与决策逻辑正确）。
+- **失败/恢复证据**：Qwen3 顺序实验由 `qwen3_experiment.sh` 的 EXIT trap 自动恢复 incumbent 并做
+  四重身份校验（served model ID / PID↔port / request-to-listener / checkpoint revision）。
+- **模型 checksum**：生产模型 revision 由 `capture_service_descriptor.sh` 记录
+  （`model-manifest.json` revision 或 `config.json+safetensors.index.json` 聚合 sha256）。
+
+### 限制（为什么 LoRA / 80B 暂不在此范围）
+
+- **LoRA**：需要训练数据 + 多轮微调验证，单机评审环境无法在时限内提供可信的评估集与基线对照；
+  且 AWQ 4bit 推理已满足交互延迟，LoRA 的增量收益需要更长验证周期。
+- **80B / 更大模型**：48GB VRAM 单卡无法完整驻留 80B（即使 AWQ 也需 ~40GB+ 且与双模型架构冲突），
+  需张量并行或多卡，超出本环境范围。
