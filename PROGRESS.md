@@ -226,3 +226,17 @@ npm run build                # 生产构建
 - `python scripts/validate_evidence_manifest.py --manifest eval/evidence-manifest.json` → EVIDENCE_OK。
 - `python scripts/validate_producer_registry.py --registry docs/producer-registry.json --inventory docs/expected-producer-artifacts.json` → REGISTRY_OK (51/51)。
 - `python scripts/audit_plan_evidence.py --manifest eval/evidence-manifest.json --evidence .omo/evidence/qwen3-learning-flow` → AUDIT_OK。
+
+---
+
+## 最终验证波（F1-F4）✅ 全部 APPROVED
+
+| 验证器 | 结果 | 证据 |
+|---|---|---|
+| F3（独占：模型恢复 + 备份/恢复演练 + Playwright 48/48） | APPROVED | `final/f3/verdict.json` |
+| F1（计划合规审计，62 工件 sha256 验证） | APPROVED | `final/f1/verdict.json` |
+| F2（audit_contracts + unittest 80 + lint + build + integrity + grep-clean） | APPROVED | `final/f2/verdict.json` |
+| F4（eval 报告 + routing 决策 + local-endpoints + smoke + clean-readme） | APPROVED | `final/f4/verdict.json` |
+| baseline-gate（schema_hash 重算匹配、端点健康、web build ok） | OK | `final/baseline-gate.json` |
+
+全部通过 `scripts/bootstrap_disposable_env.sh` 一次性 worktree 执行并原子导出；锁序 F3 独占先行；证据树 `.omo/evidence/qwen3-learning-flow/final/` 完整。
