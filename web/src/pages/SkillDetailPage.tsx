@@ -1,106 +1,146 @@
 import { useEffect, useState } from "react"
-import { api, type Card as SkillCard } from "../lib/api"
+import { api } from "../lib/api"
 import { Button } from "../components/ui/Button"
 import { Card, CardBody, CardHeader } from "../components/ui/Card"
 import { Badge } from "../components/ui/Badge"
 import { Spinner } from "../components/ui/Spinner"
 
-export function SkillDetailPage({ skillId, onBack, onReview }: {
+interface Unit {
+  id: number
+  skill_id: number
+  content: string
+  source_quote?: string | null
+  key_points?: string[]
+  example?: string | null
+  pitfall?: string | null
+  status: string
+}
+
+interface Run {
+  id: number
+  material_id: number
+  status: string
+  model?: string | null
+  error_detail?: string | null
+  retries?: number
+  created_at?: string
+  material_text?: string
+}
+
+// SkillDetailPage — 材料/作业来源 + 已验证单元进度 + 仅有效下一步动作（Todo 10）。
+export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessment, onProcessing }: {
   skillId: number
   onBack: () => void
-  onReview: (sessionId: number) => void
+  onReview: () => void
+  onLearn: () => void
+  onAssessment: () => void
+  onProcessing: (runId: number) => void
 }) {
-  const [skill, setSkill] = useState<any>(null)
-  const [cards, setCards] = useState<SkillCard[]>([])
+  const [garden, setGarden] = useState<{ name: string; growth_value: number; status: string } | null>(null)
+  const [units, setUnits] = useState<Unit[]>([])
+  const [runs, setRuns] = useState<Run[]>([])
   const [loading, setLoading] = useState(true)
-  const [starting, setStarting] = useState(false)
   const [error, setError] = useState("")
 
   const load = () => {
-    setLoading(true)
-    void api.getSkill(skillId).then((d: any) => {
-      setSkill(d)
-      setCards((d.cards as SkillCard[]) ?? [])
-      setLoading(false)
-    }).catch((e) => { setError((e as Error).message); setLoading(false) })
+    setLoading(true); setError("")
+    void api.garden(skillId).then((d: any) => { setGarden(d); setLoading(false) })
+      .catch((e) => { setError((e as Error).message); setLoading(false) })
+    void api.getSkillUnits(skillId).then((d) => { setUnits(d.units); setLoading(false) })
+      .catch((e) => { setError((e as Error).message); setLoading(false) })
+    void api.getSkillRuns(skillId).then((d) => { setRuns(d.runs); setLoading(false) })
+      .catch(() => {})
   }
   useEffect(load, [skillId])
 
-  const startReview = async () => {
-    setStarting(true); setError("")
-    try {
-      const r = await api.startReview(skillId)
-      if (!r.ok) { setError(r.error ?? "无法开始复习"); setStarting(false); return }
-      onReview(r.session.id)
-    } catch (e) { setError((e as Error).message); setStarting(false) }
-  }
+  if (loading) return <div className="flex min-h-dvh items-center justify-center"><Spinner className="h-6 w-6" /></div>
+  if (error && !garden) return <div className="mx-auto max-w-4xl px-6 py-8 text-sm text-red-600">{error}</div>
 
-  if (loading) return <div className="flex h-full items-center justify-center"><Spinner className="h-6 w-6" /></div>
-  if (error && !skill) return <div className="p-8 text-red-600">{error}</div>
-  if (!skill) return null
-
-  const masteries = cards.map((c) => c.mastery_level)
-  const avg = masteries.length ? (masteries.reduce((a, b) => a + b, 0) / masteries.length).toFixed(1) : "—"
+  const verified = units.filter((u) => u.status === "verified")
+  const preview = units.filter((u) => u.status === "preview")
+  const pendingRuns = runs.filter((r) => r.status === "queued" || r.status === "running")
+  const failedRuns = runs.filter((r) => r.status === "failed")
 
   return (
-    <div className="mx-auto max-w-4xl px-8 py-8">
+    <div className="mx-auto max-w-4xl px-6 py-8 md:px-8">
       <button onClick={onBack} className="mb-4 text-sm text-zinc-500 hover:text-accent">← 返回花园</button>
       <div className="mb-6 flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-ink">{skill.name}</h1>
+          <h1 className="text-2xl font-bold text-ink">{garden?.name ?? `技能 #${skillId}`}</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {skill.description || "私有学习技能"} · 生长值 {Math.round(skill.growth_value)}/100
+            生长值 {garden?.growth_value ?? 0}/100（派生） · {garden?.status ?? "—"}
           </p>
         </div>
-        <Badge tone={skill.status === "成熟" ? "success" : skill.status === "衰退" ? "danger" : "default"}>
-          {skill.status}
+        <Badge tone={garden?.status === "成熟" ? "success" : garden?.status === "衰退" ? "danger" : "default"}>
+          {garden?.status ?? "—"}
         </Badge>
       </div>
 
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <Card><CardBody className="text-center">
-          <div className="text-2xl font-bold text-accent">{cards.length}</div>
-          <div className="text-xs text-zinc-500">记忆卡片</div>
-        </CardBody></Card>
-        <Card><CardBody className="text-center">
-          <div className="text-2xl font-bold text-accent">{avg}</div>
-          <div className="text-xs text-zinc-500">平均掌握度 /5</div>
-        </CardBody></Card>
-        <Card><CardBody className="text-center">
-          <div className="text-2xl font-bold text-accent">{Math.round(skill.growth_value)}</div>
-          <div className="text-xs text-zinc-500">生长值</div>
-        </CardBody></Card>
-      </div>
-
+      {/* 有效下一步：仅当有已验证单元时提供学习/评估；复习按到期进入 */}
       <Card className="mb-6">
-        <CardHeader title="开始复习"
-          right={<Button onClick={startReview} disabled={starting || cards.length === 0}>
-            {starting ? <><Spinner /> 准备中</> : "进入复习对话"}
-          </Button>} />
+        <CardHeader title="下一步"
+          right={<div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={onLearn} disabled={verified.length === 0}>开始学习</Button>
+            <Button variant="secondary" onClick={onAssessment} disabled={verified.length === 0}>首次评估</Button>
+            <Button onClick={onReview} disabled={verified.length === 0}>到期复习</Button>
+          </div>} />
         <CardBody className="text-sm text-zinc-500">
-          复习采用费曼技巧：先学习卡片，再用自己的话复述，AI 判断理解程度。每张卡最多重讲 2 次，之后可人工确认掌握。
-          {cards.length === 0 && "（该技能还没有卡片）"}
+          {verified.length === 0
+            ? "还没有已验证的学习单元：先上传资料并等待验证通过，才能开始学习。"
+            : `${verified.length} 个已验证单元可学习；评估后会调度间隔复习。`}
         </CardBody>
       </Card>
 
+      {/* 作业状态（来源 provenance） */}
+      {runs.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader title={`提取作业（${runs.length}）`} sub="材料 → 验证 来源追踪" />
+          <CardBody className="space-y-2">
+            {runs.map((r) => (
+              <div key={r.id} className="flex items-start justify-between gap-3 rounded-lg border border-zinc-100 bg-paper-soft px-4 py-3">
+                <div className="min-w-0">
+                  <button onClick={() => onProcessing(r.id)} className="text-left text-sm font-medium text-accent hover:underline">
+                    作业 #{r.id} · 材料 #{r.material_id}
+                  </button>
+                  {r.material_text && <div className="mt-1 truncate text-xs text-zinc-400">{r.material_text.slice(0, 80)}…</div>}
+                  {r.status === "failed" && r.error_detail && (
+                    <div className="mt-1 text-xs text-red-600">失败：{r.error_detail}</div>
+                  )}
+                </div>
+                <Badge tone={r.status === "verified" ? "success" : r.status === "failed" ? "danger" : "default"}>
+                  {r.status}
+                </Badge>
+              </div>
+            ))}
+          </CardBody>
+        </Card>
+      )}
+
+      {/* 已验证单元进度 */}
       <Card>
-        <CardHeader title={`全部卡片（${cards.length}）`} sub="点击卡片可查看来源" />
+        <CardHeader title={`已验证单元（${verified.length}）`} sub="点击单元可查看来源" />
         <CardBody className="space-y-2">
-          {cards.length === 0 && <div className="py-8 text-center text-sm text-zinc-400">暂无卡片</div>}
-          {cards.map((c, i) => (
-            <div key={c.id} className="rounded-lg border border-zinc-100 bg-paper-soft px-4 py-3">
+          {verified.length === 0 && preview.length === 0 && <div className="py-8 text-center text-sm text-zinc-400">暂无单元</div>}
+          {preview.length > 0 && !pendingRuns.length && !failedRuns.length && (
+            <div className="rounded-lg bg-paper-soft px-4 py-3 text-sm text-zinc-500">
+              有 {preview.length} 个预览单元等待验证。
+            </div>
+          )}
+          {verified.map((u, i) => (
+            <div key={u.id} className="rounded-lg border border-zinc-100 bg-paper-soft px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="text-sm text-ink">
                   <span className="mr-2 font-mono text-xs text-zinc-400">{i + 1}</span>
-                  {c.content}
+                  {u.content}
                 </div>
-                <Badge tone={c.mastery_level >= 4 ? "success" : c.mastery_level >= 2 ? "warn" : "muted"}>
-                  {c.mastery_level}/5
-                </Badge>
+                <Badge tone="success">verified</Badge>
               </div>
-              {c.source_material && (
-                <div className="mt-1 pl-6 text-xs text-zinc-400">来源：{c.source_material}</div>
+              {u.key_points && u.key_points.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1 pl-6">
+                  {u.key_points.map((kp) => <Badge key={kp} tone="warn">{kp}</Badge>)}
+                </div>
               )}
+              {u.source_quote && <div className="mt-1 pl-6 text-xs text-zinc-400">来源：{u.source_quote}</div>}
             </div>
           ))}
         </CardBody>

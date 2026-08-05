@@ -1,0 +1,108 @@
+import { useEffect, useState } from "react"
+import { api } from "../lib/api"
+import { Button } from "../components/ui/Button"
+import { Card, CardBody, CardHeader } from "../components/ui/Card"
+import { Badge } from "../components/ui/Badge"
+import { Spinner } from "../components/ui/Spinner"
+
+interface Run {
+  id: number
+  material_id: number
+  status: string
+  model?: string | null
+  error_detail?: string | null
+  retries?: number
+  created_at?: string
+}
+
+// ProcessingPage — 提取作业状态页（/processing/:runId）：轮询直到 verified/failed，
+// failed 提供重试按钮（有界），可直接加载/刷新恢复。
+export function ProcessingPage({ runId, onBack, refresh }: {
+  runId: number
+  onBack: () => void
+  refresh: () => void
+}) {
+  const [run, setRun] = useState<Run | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [retrying, setRetrying] = useState(false)
+
+  const load = () => {
+    setLoading(true); setError("")
+    void api.getExtractionRun(runId).then((d: any) => {
+      setRun(d); setLoading(false)
+    }).catch((e) => { setError((e as Error).message); setLoading(false) })
+  }
+  useEffect(load, [runId])
+
+  useEffect(() => {
+    if (run?.status === "queued" || run?.status === "running") {
+      const t = setTimeout(load, 1500)
+      return () => clearTimeout(t)
+    }
+  }, [run?.status])
+
+  const retry = async () => {
+    setRetrying(true); setError("")
+    try {
+      await api.retryExtractionRun(runId)
+      setRun((r) => r ? { ...r, status: "queued" } : r)
+      refresh()
+    } catch (e) { setError((e as Error).message) } finally { setRetrying(false) }
+  }
+
+  if (loading && !run) return <div className="flex min-h-dvh items-center justify-center"><Spinner className="h-6 w-6" /></div>
+  if (error && !run) {
+    return (
+      <div className="mx-auto max-w-2xl px-6 py-10">
+        <button onClick={onBack} className="mb-4 text-sm text-zinc-500 hover:text-accent">← 返回花园</button>
+        <Card>
+          <CardBody className="py-12 text-center">
+            <div className="text-4xl">🔍</div>
+            <h2 className="mt-3 text-lg font-semibold text-ink">作业不存在</h2>
+            <p className="mt-2 text-sm text-zinc-500">{error}</p>
+            <div className="mt-5"><Button onClick={onBack}>返回花园</Button></div>
+          </CardBody>
+        </Card>
+      </div>
+    )
+  }
+
+  const tone = run?.status === "verified" ? "success" : run?.status === "failed" ? "danger" : "default"
+
+  return (
+    <div className="mx-auto max-w-2xl px-6 py-8">
+      <button onClick={onBack} className="mb-4 text-sm text-zinc-500 hover:text-accent">← 返回花园</button>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-ink">提取作业 #{run?.id}</h1>
+          <p className="mt-1 text-sm text-zinc-500">材料 #{run?.material_id} · 模型 {run?.model ?? "未知"}</p>
+        </div>
+        <Badge tone={tone}>{run?.status}</Badge>
+      </div>
+
+      <Card>
+        <CardHeader title="状态" sub={run?.status === "verified" ? "验证完成，可开始学习" : "正在本地 GPU 上处理…"} />
+        <CardBody className="space-y-3">
+          {(run?.status === "queued" || run?.status === "running") && (
+            <div className="flex items-center gap-2 text-sm text-zinc-500">
+              <Spinner className="h-4 w-4" /> 正在提取并验证学习单元…
+            </div>
+          )}
+          {run?.status === "failed" && (
+            <div className="space-y-2">
+              <p className="text-sm text-red-600">{run.error_detail ?? "提取失败"}</p>
+              <Button variant="secondary" onClick={retry} disabled={retrying}>
+                {retrying ? <><Spinner /> 重试中</> : `重试（已重试 ${run.retries ?? 0} 次）`}
+              </Button>
+            </div>
+          )}
+          {run?.status === "verified" && (
+            <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证。</p>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </CardBody>
+      </Card>
+    </div>
+  )
+}

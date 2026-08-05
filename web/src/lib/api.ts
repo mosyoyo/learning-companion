@@ -101,4 +101,99 @@ export const api = {
   async stats() {
     return j<Record<string, number>>(await fetch("/api/stats"))
   },
+  // ---- Todo 8/9: typed target-schema endpoints ----
+  async createMaterial(skillIdOrName: number | string, text: string) {
+    const body = typeof skillIdOrName === "number"
+      ? { skill_id: skillIdOrName, text }
+      : { skill_name: skillIdOrName, text }
+    return j<{ material_id: number; created: boolean; run_id: number; status: string; skill_id: number }>(
+      await fetch("/api/materials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    )
+  },
+  async getExtractionRun(runId: number) {
+    return j<Record<string, unknown>>(await fetch(`/api/extraction-runs/${runId}`))
+  },
+  async retryExtractionRun(runId: number) {
+    return j(await fetch(`/api/extraction-runs/${runId}/retry`, { method: "POST" }))
+  },
+  async getUnit(unitId: number) {
+    return j<Record<string, unknown>>(await fetch(`/api/units/${unitId}`))
+  },
+  async getSkillUnits(skillId: number) {
+    return j<{ units: { id: number; skill_id: number; content: string; source_quote?: string | null;
+                        key_points?: string[]; example?: string | null; pitfall?: string | null;
+                        status: string }[] }>(await fetch(`/api/skills/${skillId}/units`))
+  },
+  async getSkillRuns(skillId: number) {
+    return j<{ runs: { id: number; material_id: number; status: string; model?: string | null;
+                       error_detail?: string | null; retries?: number; created_at?: string;
+                       material_text?: string }[] }>(await fetch(`/api/skills/${skillId}/runs`))
+  },
+  async listSessions() {
+    return j<{ sessions: Record<string, unknown>[] }>(await fetch("/api/sessions"))
+  },
+  async startLearningSession(skillId: number, idempotencyKey?: string) {
+    return j<{ session: { id: number }; units: unknown[]; resumed: boolean }>(
+      await fetch("/api/learning-sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skill_id: skillId, idempotency_key: idempotencyKey }),
+      }),
+    )
+  },
+  async submitAssessment(sessionId: number, unitId: number, idempotencyKey: string, recall: string) {
+    return j<{ attempt: { score?: number; status?: string }; progress?: unknown }>(
+      await fetch("/api/assessment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, unit_id: unitId, idempotency_key: idempotencyKey, recall }),
+      }),
+    )
+  },
+  async startReviewSession(skillId: number) {
+    return j<{ session: { id: number }; units: unknown[] }>(
+      await fetch("/api/review-sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ skill_id: skillId }),
+      }),
+    )
+  },
+  async submitReview(sessionId: number, unitId: number, idempotencyKey: string, recall: string) {
+    return j<{ attempt: { score?: number; status?: string; needs_retry?: number }; progress?: unknown }>(
+      await fetch(`/api/review/${sessionId}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unit_id: unitId, idempotency_key: idempotencyKey, recall }),
+      }),
+    )
+  },
+  async overrideReview(sessionId: number, unitId: number) {
+    return j(await fetch(`/api/sessions/${sessionId}/override`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unit_id: unitId }),
+    }))
+  },
+  async abandonSession(sessionId: number) {
+    return j(await fetch(`/api/sessions/${sessionId}/abandon`, { method: "POST" }))
+  },
+  async garden(skillId: number) {
+    return j<{ skill_id: number; name?: string; growth_value: number; status: string }>(await fetch(`/api/garden/${skillId}`))
+  },
+  async gardenList() {
+    return j<{ gardens: { skill_id: number; name: string; growth_value: number; status: string;
+                          learned_verified: number; total_verified: number; overdue_count: number }[] }>(
+      await fetch("/api/garden"))
+  },
+  async adminDrain() {
+    return j<{ state: string; in_flight: number }>(await fetch("/api/admin/drain", { method: "POST" }))
+  },
+  async adminUndrain() {
+    return j<{ state: string; in_flight: number }>(await fetch("/api/admin/undrain", { method: "POST" }))
+  },
 }
