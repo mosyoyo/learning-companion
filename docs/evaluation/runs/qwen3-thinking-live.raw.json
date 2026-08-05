@@ -1,0 +1,22 @@
+{
+  "report_schema_version": 1,
+  "model": "Qwen3-32B-AWQ",
+  "metrics": {
+    "source_support": 100.0,
+    "unsupported_claim": 0.0,
+    "key_point_coverage": 66.67,
+    "grading_agreement": 0.0,
+    "duplicate": 0.0,
+    "schema_validity": 100.0
+  },
+  "fatal_failures": [],
+  "inputs": {
+    "fixtures": 1,
+    "manifest": "eval/fixtures/manifest.json",
+    "responses": "docs/evaluation/runs/qwen3-thinking-live.responses.json"
+  },
+  "environment": {
+    "eval_time": "2026-08-05T17:36:18Z"
+  },
+  "created_at": "2026-08-05T17:36:18Z"
+}

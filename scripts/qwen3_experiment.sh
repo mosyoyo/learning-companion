@@ -101,7 +101,7 @@ fi
 
 # ---- validate descriptor against schema (refuse to stop on failure) ----
 if [ -n "$CAPTURE" ] && [ -f "$CAPTURE" ]; then
-  python3 - "$CAPTURE" "$SCHEMA" <<'PY' || { echo "run: incumbent descriptor FAILED schema validation — refusing to stop anything" >&2; exit 1; }
+  /opt/venv/bin/python - "$CAPTURE" "$SCHEMA" <<'PY' || { echo "run: incumbent descriptor FAILED schema validation — refusing to stop anything" >&2; exit 1; }
 import json, sys
 desc = json.load(open(sys.argv[1]))
 schema = json.load(open(sys.argv[2]))

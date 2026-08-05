@@ -92,3 +92,23 @@ python scripts/bench.py http://127.0.0.1:8001/v1 Qwen2.5-32B-AWQ
   且 AWQ 4bit 推理已满足交互延迟，LoRA 的增量收益需要更长验证周期。
 - **80B / 更大模型**：48GB VRAM 单卡无法完整驻留 80B（即使 AWQ 也需 ~40GB+ 且与双模型架构冲突），
   需张量并行或多卡，超出本环境范围。
+
+---
+
+## Qwen3 真实 A/B 追加结果（2026-08-05，live 推理）
+
+> 方法：14B 常驻 :8000；:8001 顺序切换 Qwen2.5-32B → Qwen3-32B（同 util 0.5）。
+> Qwen3-32B-AWQ 权重经 4 分片逐 sha256 与服务器 X-Linked-ETag 校验完整。
+> 注意：分片 3 首次下载用 Range 拼接产生隐性字节错位（结构校验通过但输出乱码），
+> 改用 wget 完整重下后修复——**下载大模型必须做内容哈希校验**。
+
+| 指标 | Qwen2.5-32B | Qwen3-32B (non-thinking) | Qwen3-32B (thinking) |
+|---|---|---|---|
+| source_support | 100.0 | 100.0 | 100.0 |
+| unsupported_claim | 0.0 | 0.0 | 0.0 |
+| key_point_coverage | 33.33 | 33.33 | **66.67** |
+| grading_agreement | 0.0 | 0.0 | 0.0 |
+
+**结论**：路由决策更新为 **qwen2.5**（non-thinking 臂与 Qwen2.5 完全持平，coverage_gain=0、
+agreement_gain=0，不满足 ≥2 阈值）。Qwen3 **thinking 模式**把 coverage 翻倍到 66.67，
+但生产路由采用 non-thinking（延迟可控）；thinking 模式作为可选增强保留，需额外验证采样配置。

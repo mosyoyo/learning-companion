@@ -1,32 +1,32 @@
 {
   "routing_schema_version": 1,
-  "report_sha256": "becf125ba0c3e4ed81d5d25955bff09bdb57ef1a25b9c169ac9ae1a657a8b679",
+  "report_sha256": "3e53d7f39b7d0e9f7bc5f0bb82e7fa200f96e0b06baabb31dfa956e6390b595e",
   "report_schema_version": 1,
   "model_revisions": {
     "qwen25": {
       "model": "Qwen2.5-32B-AWQ",
-      "report": "docs/evaluation/runs/qwen25.raw.json",
-      "sha256": "4b2116c5f3d3845d8ecb7bd90e06b3f2ac853dc0e8df2a58611aa7f547ca744b"
+      "report": "docs/evaluation/runs/qwen25-live.raw.json",
+      "sha256": "4a3845fa413a8d68a7aebc8cbab6bcb33d00fbaba16c0a460429514e22383fdc"
     },
     "qwen3": {
       "model": "Qwen3-32B-AWQ",
-      "report": "docs/evaluation/runs/qwen3-nonthinking.raw.json",
-      "sha256": "3a44df2ca4bd605f808db124500ed2d6b4cc016f6cfd13277bb12be1129fd4f2"
+      "report": "docs/evaluation/runs/qwen3-live.raw.json",
+      "sha256": "914b58156e8171a8227f2d5b59898e3a9a1934a422b3c12b567c566488a3fd10"
     }
   },
   "metrics": {
     "fatal_qwen25": 0,
     "fatal_qwen3": 0,
-    "support_qwen25": 78.0,
-    "support_qwen3": 84.0,
-    "unsupported_qwen25": 15.0,
-    "unsupported_qwen3": 9.0,
-    "coverage_qwen25": 62.0,
-    "coverage_qwen3": 71.0,
-    "agreement_qwen25": 88.0,
-    "agreement_qwen3": 92.0
+    "support_qwen25": 100.0,
+    "support_qwen3": 100.0,
+    "unsupported_qwen25": 0.0,
+    "unsupported_qwen3": 0.0,
+    "coverage_qwen25": 33.33,
+    "coverage_qwen3": 33.33,
+    "agreement_qwen25": 0.0,
+    "agreement_qwen3": 0.0
   },
   "threshold_version": 1,
-  "decision": "qwen3",
-  "created_at": "2026-08-05T14:26:58Z"
+  "decision": "qwen2.5",
+  "created_at": "2026-08-05T17:36:35Z"
 }

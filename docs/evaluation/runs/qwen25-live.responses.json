@@ -1,0 +1,50 @@
+{
+  "model": "Qwen2.5-32B-AWQ",
+  "raft-short": {
+    "output": "valid",
+    "parsed": {
+      "cards": [
+        {
+          "content": "Raft 通过强领导者简化共识协议。",
+          "source_quote": "Raft 通过强领导者简化共识协议。",
+          "key_points": [
+            "强领导者",
+            "简化共识协议"
+          ],
+          "example": "",
+          "pitfall": "",
+          "quote": "Raft 通过强领导者简化共识协议。",
+          "source_text": "Raft 通过强领导者简化共识协议。领导者选举使用随机超时，多数票胜出。\n日志复制由领导者发起，多数确认后提交。\n"
+        },
+        {
+          "content": "领导者选举使用随机超时，多数票胜出。",
+          "source_quote": "领导者选举使用随机超时，多数票胜出。",
+          "key_points": [
+            "随机超时",
+            "多数票胜出"
+          ],
+          "example": "",
+          "pitfall": "",
+          "quote": "领导者选举使用随机超时，多数票胜出。",
+          "source_text": "Raft 通过强领导者简化共识协议。领导者选举使用随机超时，多数票胜出。\n日志复制由领导者发起，多数确认后提交。\n"
+        },
+        {
+          "content": "日志复制由领导者发起，多数确认后提交。",
+          "source_quote": "日志复制由领导者发起，多数确认后提交。",
+          "key_points": [
+            "领导者发起",
+            "多数确认",
+            "提交"
+          ],
+          "example": "",
+          "pitfall": "",
+          "quote": "日志复制由领导者发起，多数确认后提交。",
+          "source_text": "Raft 通过强领导者简化共识协议。领导者选举使用随机超时，多数票胜出。\n日志复制由领导者发起，多数确认后提交。\n"
+        }
+      ]
+    },
+    "grading": {
+      "verdict": "retry"
+    }
+  }
+}
