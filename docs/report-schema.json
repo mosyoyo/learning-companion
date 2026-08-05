@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "report_schema_version",
+    "model",
+    "metrics",
+    "fatal_failures",
+    "inputs",
+    "created_at"
+  ],
+  "properties": {
+    "report_schema_version": {
+      "const": 1
+    },
+    "model": {
+      "type": "string"
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "source_support",
+        "unsupported_claim",
+        "key_point_coverage",
+        "grading_agreement",
+        "duplicate",
+        "schema_validity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_support": {
+          "type": "number"
+        },
+        "unsupported_claim": {
+          "type": "number"
+        },
+        "key_point_coverage": {
+          "type": "number"
+        },
+        "grading_agreement": {
+          "type": "number"
+        },
+        "duplicate": {
+          "type": "number"
+        },
+        "schema_validity": {
+          "type": "number"
+        }
+      }
+    },
+    "fatal_failures": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "inputs": {
+      "type": "object"
+    },
+    "environment": {
+      "type": "object"
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}
