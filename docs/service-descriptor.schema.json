@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "learning-companion/service-descriptor.schema.json",
+  "title": "Managed vLLM service descriptor",
+  "description": "Captured identity of a running vLLM service so it can be restored exactly after a Qwen3 experiment. Every field is captured BEFORE any stop action; schema version is validated before any signal/stop.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "descriptor_schema_version",
+    "executable",
+    "argv",
+    "cwd",
+    "checkpoint_path",
+    "checkpoint_revision",
+    "env",
+    "port",
+    "served_model_id",
+    "log_path",
+    "launcher_method",
+    "captured_at"
+  ],
+  "properties": {
+    "descriptor_schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "executable": {
+      "type": "string",
+      "description": "Path to the python interpreter or launcher binary."
+    },
+    "argv": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Complete argument vector of the serving process (vLLM api_server + flags)."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Working directory of the serving process."
+    },
+    "checkpoint_path": {
+      "type": "string",
+      "description": "Canonical absolute path to the model checkpoint directory."
+    },
+    "checkpoint_revision": {
+      "type": "string",
+      "description": "Independently recoverable revision: sha256 of the checkpoint's config.json + safetensors index, or model-manifest.json value."
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Required environment allowlist (key/value pairs the service depends on, e.g. HF_HUB_OFFLINE, VLLM_ATTENTION_BACKEND)."
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "served_model_id": {
+      "type": "string",
+      "description": "The served model name exposed by GET /v1/models."
+    },
+    "log_path": {
+      "type": "string"
+    },
+    "launcher_method": {
+      "type": "string",
+      "enum": ["start_vllm.sh", "start_incumbent_model.sh", "manual"]
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
