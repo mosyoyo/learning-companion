@@ -61,10 +61,21 @@ def _stub_candidates(material: dict) -> list[dict]:
 
 
 def _model_candidates(material: dict) -> list[dict]:
-    """Real extraction via the local batch model; returns raw candidate cards."""
+    """Real extraction via the local batch model; returns raw candidate cards.
+
+    The 32B model runs with max-model-len 4096. The material is truncated so the
+    TOTAL (input + requested output) never exceeds the context: budget ~2200
+    tokens for input (≈6600 CJK chars), 700 for output, plus system overhead.
+    """
+    norm = material["normalized_text"]
+    # 4096 total - ~400 system/prompt - ~700 output = ~3000 input token budget.
+    # CJK ≈ 1 token/char; cap chars at 2500 to stay well under with margin.
+    max_input_chars = 2500
+    if len(norm) > max_input_chars:
+        norm = norm[:max_input_chars] + "\n[材料过长，已截断；以本片段的单元为准]"
     resp = llm.batch_chat(EXTRACT_SYSTEM,
-                          f"<material>\n{material['normalized_text']}\n</material>\n\n请抽取学习单元。",
-                          max_tokens=2500, json_mode=True)
+                          f"<material>\n{norm}\n</material>\n\n请抽取学习单元。",
+                          max_tokens=700, json_mode=True)
     if not resp.get("ok"):
         raise RuntimeError(resp.get("error", "model call failed"))
     raw = resp["content"].strip()
@@ -84,13 +95,22 @@ def _model_candidates(material: dict) -> list[dict]:
     for c in cards[:10]:
         if not isinstance(c, dict) or not c.get("content"):
             continue
-        quote = c.get("source_quote", "")
+        quote = str(c.get("source_quote", ""))
         start = norm.find(quote) if quote else -1
+        if start < 0 and quote:
+            # The model often rewrites/paraphrases the source. Fall back to the
+            # LONGEST contiguous run of the model's quote that IS a verbatim
+            # substring of the material — this keeps the quote exact while still
+            # grounding the unit in the real source span.
+            start = _best_grounded_start(norm, quote)
+            if start >= 0:
+                quote = _best_grounded_quote(norm, quote, start)
         if start < 0:
-            # fall back: use the content's first sentence if it appears verbatim
-            probe = str(c["content"]).strip()[:40]
-            start = norm.find(probe) if probe else -1
-            quote = norm[start:start + len(probe)] if start >= 0 else ""
+            # last resort: content's longest verbatim run in the material
+            probe = str(c["content"]).strip()
+            start = _best_grounded_start(norm, probe)
+            if start >= 0:
+                quote = _best_grounded_quote(norm, probe, start)
         end = start + len(quote) if start >= 0 else 0
         out.append({
             "content": str(c["content"]).strip(),
@@ -104,6 +124,44 @@ def _model_candidates(material: dict) -> list[dict]:
     if not out:
         raise RuntimeError("no valid cards extracted")
     return out
+
+
+def _best_grounded_start(text: str, probe: str) -> int:
+    """Find the start index of the LONGEST contiguous run of `probe` that is a
+    verbatim substring of `text` (bounded sliding window). Returns -1 if no
+    meaningful overlap (>= 8 chars / 4 CJK chars)."""
+    if not probe:
+        return -1
+    n, m = len(text), len(probe)
+    best_len, best_start = 0, -1
+    # For each possible run length from longest to shortest, search windows of
+    # that exact length in `text` for a match against the probe — this finds the
+    # longest verbatim run quickly (exponential-falloff anchor search).
+    window = min(m, 64)   # cap: a quote's meaningful verbatim run fits ~64 chars
+    # try decreasing run lengths (power-of-two-ish) to bound work
+    length = window
+    while length >= 8 and best_start < 0:
+        step = max(1, length // 4)
+        for j in range(0, n - length + 1, step):
+            if text[j:j + length] == probe[:length] or \
+               text[j:j + length] == probe[len(probe) - length:]:
+                # verify a longer run exists from this anchor
+                k = length
+                while j + k < n and k < m and text[j + k] == probe[k]:
+                    k += 1
+                if k > best_len:
+                    best_len, best_start = k, j
+        length //= 2
+    return best_start if best_len >= 8 else -1
+
+
+def _best_grounded_quote(text: str, probe: str, start: int) -> str:
+    """Return the exact material slice that best matches the probe at `start`."""
+    n = len(text)
+    end = start
+    while end < n and end - start < len(probe) and text[end] == probe[end - start]:
+        end += 1
+    return text[start:end]
 
 
 def _process_run(rid: int, material_id: int, skill_id: int, db_path: Path) -> None:

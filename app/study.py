@@ -488,12 +488,47 @@ def compute_garden(skill_id: int, db_path: Optional[Path] = None) -> dict:
 
 
 def list_gardens(db_path: Optional[Path] = None) -> list[dict]:
-    """Derived garden summaries for all skills (garden list view)."""
+    """Derived garden summaries for all skills (garden list view).
+
+    Uses a SINGLE connection + bulk queries (avoids N+1 connect overhead that
+    made the garden list ~2s for several skills).
+    """
     db = Path(db_path) if db_path else resolve_db()
     ensure_schema(db)
     con = connect(db)
     try:
-        rows = con.execute("SELECT id FROM skills ORDER BY id").fetchall()
+        skills = con.execute("SELECT id, name FROM skills ORDER BY id").fetchall()
+        # bulk load verified units per skill + their progress in one pass
+        units = con.execute(
+            "SELECT u.id, u.skill_id, p.progress_status AS ps, p.mastery_level AS ml, "
+            "p.next_review_at AS nra "
+            "FROM learning_units u LEFT JOIN learning_progress p ON p.unit_id = u.id "
+            "WHERE u.status=? ORDER BY u.skill_id, u.id", (UNIT_VERIFIED,)).fetchall()
+        by_skill: dict[int, list] = {}
+        for u in units:
+            by_skill.setdefault(u["skill_id"], []).append(u)
+        now = _now()
+        out = []
+        for s in skills:
+            sid = s["id"]
+            sunits = by_skill.get(sid, [])
+            total = len(sunits)
+            if total == 0:
+                out.append({"skill_id": sid, "name": s["name"], "growth_value": 0,
+                            "status": STATUS_BUD, "learned_verified": 0,
+                            "total_verified": 0, "overdue_count": 0})
+                continue
+            learned = sum(1 for u in sunits if u["ps"] != PROG_UNLEARNED)
+            masteries = [int(u["ml"] or 0) for u in sunits]
+            overdue = sum(1 for u in sunits
+                          if u["nra"] is not None and u["nra"] < now)
+            growth = schedule.growth_value(total, learned, masteries, overdue)
+            status = STATUS_DECAYING if overdue > 0 else (
+                STATUS_MATURE if growth >= 70 else
+                (STATUS_GROWING if growth >= 30 else STATUS_BUD))
+            out.append({"skill_id": sid, "name": s["name"], "growth_value": growth,
+                        "status": status, "learned_verified": learned,
+                        "total_verified": total, "overdue_count": overdue})
+        return out
     finally:
         con.close()
-    return [compute_garden(r["id"], db_path=db) for r in rows]
