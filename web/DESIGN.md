@@ -67,6 +67,10 @@ Token 全部提取自 `web/src/index.css:1-27` 与 `web/src/components/ui/*`。�
 Button 变体：`primary`（accent 底白字）、`secondary`（ink 底白字）、`ghost`（透明）、`danger`（红）。
 Card 变体：`CardHeader`（下边框+标题/副标题/右侧操作）、`CardBody`（`px-5 py-4`）。
 
+上传/源文档专用模式（本节新增，token 全部取自 §2）：
+- **Dropzone**（UploadPage）：`border-2 border-dashed border-zinc-300`，hover/drag-over 切 `border-accent bg-accent-dim`；`min-h-36` 可点击整区（键盘可达 `role="button"` + Tab/Enter）。
+- **源文档 Markdown 渲染**（SourcePage）：正文 `text-sm leading-7 text-ink-soft`；标题加粗 `text-ink`；行内代码 `bg-paper-soft font-mono`；代码块 `bg-zinc-900 p-4 rounded-lg`（深色块，zinc 系列扩展）；引用块 `border-l-2 border-accent`；表格 `border-zinc-200` 网格。仅接受 `.md/.markdown` 上传。
+
 ## 6. Motion & Interaction
 
 | 交互 | 时长 | 缓动 |

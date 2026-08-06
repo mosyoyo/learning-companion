@@ -3,6 +3,7 @@ import { createRouter, type Route } from "./lib/router"
 import { GardenPage } from "./pages/GardenPage"
 import { UploadPage } from "./pages/UploadPage"
 import { SkillDetailPage } from "./pages/SkillDetailPage"
+import { SourcePage } from "./pages/SourcePage"
 import { ReviewPage } from "./pages/ReviewPage"
 import { LearnPage } from "./pages/LearnPage"
 import { AssessmentPage } from "./pages/AssessmentPage"
@@ -31,6 +32,8 @@ export default function App() {
   const route = router.route
   const [skills, setSkills] = useState<GardenNav[]>([])
   const [refreshKey, setRefreshKey] = useState(0)
+  // 上传跳转到 processing 时记住 skillId，供 verified 后"查看技能"跳转
+  const [runSkillId, setRunSkillId] = useState<number | null>(null)
 
   const refresh = () => setRefreshKey((k) => k + 1)
   useEffect(() => { void api.gardenList().then((d) => setSkills(d.gardens)).catch(() => {}) }, [refreshKey])
@@ -39,9 +42,12 @@ export default function App() {
   const runId = router.runId
 
   // invalid-ID routes render an accessible recovery state
-  if ((route.name === "skill" || route.name === "learn" || route.name === "assessment" || route.name === "review")
+  if ((route.name === "skill" || route.name === "source" || route.name === "learn" || route.name === "assessment" || route.name === "review")
       && skillId === null) {
     return <RecoveryState label="无效的技能 ID" path={route.name} onHome={() => router.navigate({ name: "garden" })} />
+  }
+  if (route.name === "source" && router.materialId === null) {
+    return <RecoveryState label="无效的源文档 ID" path="source" onHome={() => router.navigate({ name: "garden" })} />
   }
   if (route.name === "processing" && runId === null) {
     return <RecoveryState label="无效的作业 ID" path="processing" onHome={() => router.navigate({ name: "garden" })} />
@@ -60,10 +66,13 @@ export default function App() {
         onUpload={() => navigate({ name: "upload" })} refreshKey={refreshKey} />
       break
     case "upload":
-      main = <UploadPage onImported={(runId) => { navigate({ name: "processing", runId: String(runId) }); refresh() }} />
+      main = <UploadPage onImported={(runId, skillId) => { setRunSkillId(skillId); navigate({ name: "processing", runId: String(runId) }); refresh() }} />
       break
     case "processing":
-      main = <ProcessingPage runId={runId as number} onBack={() => { refresh(); navigate({ name: "garden" }) }} refresh={refresh} />
+      main = <ProcessingPage runId={runId as number} skillId={runSkillId}
+        onBack={() => { refresh(); navigate({ name: "garden" }) }}
+        refresh={refresh}
+        onViewSkill={runSkillId !== null ? () => { refresh(); navigate({ name: "skill", skillId: String(runSkillId) }) } : undefined} />
       break
     case "skill":
       main = <SkillDetailPage skillId={skillId as number}
@@ -71,7 +80,12 @@ export default function App() {
         onReview={() => navigate({ name: "review", skillId: String(skillId) })}
         onLearn={() => navigate({ name: "learn", skillId: String(skillId) })}
         onAssessment={() => navigate({ name: "assessment", skillId: String(skillId) })}
-        onProcessing={(rid) => navigate({ name: "processing", runId: String(rid) })} />
+        onProcessing={(rid) => navigate({ name: "processing", runId: String(rid) })}
+        onSource={(mid) => navigate({ name: "source", skillId: String(skillId), materialId: String(mid) })} />
+      break
+    case "source":
+      main = <SourcePage materialId={router.materialId as number} skillId={skillId as number}
+        onBack={() => navigate({ name: "skill", skillId: String(skillId) })} />
       break
     case "learn":
       main = <LearnPage skillId={skillId as number} onBack={() => navigate({ name: "skill", skillId: String(skillId) })} />

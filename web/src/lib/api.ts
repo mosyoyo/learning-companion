@@ -116,16 +116,21 @@ export const api = {
     return j<Record<string, number>>(await jf("/api/stats"))
   },
   // ---- Todo 8/9: typed target-schema endpoints ----
-  async createMaterial(skillIdOrName: number | string, text: string) {
+  async createMaterial(skillIdOrName: number | string, text: string, filename = "") {
     const body = typeof skillIdOrName === "number"
-      ? { skill_id: skillIdOrName, text }
-      : { skill_name: skillIdOrName, text }
+      ? { skill_id: skillIdOrName, text, filename }
+      : { skill_name: skillIdOrName, text, filename }
     return j<{ material_id: number; created: boolean; run_id: number; status: string; skill_id: number }>(
       await jf("/api/materials", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
+    )
+  },
+  async getMaterial(materialId: number) {
+    return j<{ id: number; skill_id: number; raw_text: string; filename: string; created_at: string }>(
+      await jf(`/api/materials/${materialId}`),
     )
   },
   async getExtractionRun(runId: number) {

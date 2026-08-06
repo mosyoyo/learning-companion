@@ -5,6 +5,7 @@
 //   /upload                          upload view
 //   /processing/:runId               extraction run status
 //   /skills/:skillId                 skill detail
+//   /skills/:skillId/source/:materialId  source document viewer
 //   /skills/:skillId/learn           learning session
 //   /skills/:skillId/assessment      first assessment
 //   /skills/:skillId/review          due review
@@ -18,6 +19,7 @@ export type Route =
   | { name: "upload" }
   | { name: "processing"; runId: string }
   | { name: "skill"; skillId: string }
+  | { name: "source"; skillId: string; materialId: string }
   | { name: "learn"; skillId: string }
   | { name: "assessment"; skillId: string }
   | { name: "review"; skillId: string }
@@ -31,6 +33,8 @@ function parse(path: string): Route {
   if (p === "upload") return { name: "upload" }
   let m = p.match(new RegExp(`^processing/${SEG}$`))
   if (m) return { name: "processing", runId: decodeURIComponent(m[1]) }
+  m = p.match(new RegExp(`^skills/${SEG}/source/${SEG}$`))
+  if (m) return { name: "source", skillId: decodeURIComponent(m[1]), materialId: decodeURIComponent(m[2]) }
   m = p.match(new RegExp(`^skills/${SEG}/learn$`))
   if (m) return { name: "learn", skillId: decodeURIComponent(m[1]) }
   m = p.match(new RegExp(`^skills/${SEG}/assessment$`))
@@ -48,6 +52,7 @@ export function toPath(route: Route): string {
     case "upload": return "/upload"
     case "processing": return `/processing/${route.runId}`
     case "skill": return `/skills/${route.skillId}`
+    case "source": return `/skills/${route.skillId}/source/${route.materialId}`
     case "learn": return `/skills/${route.skillId}/learn`
     case "assessment": return `/skills/${route.skillId}/assessment`
     case "review": return `/skills/${route.skillId}/review`
@@ -65,6 +70,7 @@ export interface Router {
   route: Route
   skillId: number | null   // valid numeric skill id for skill-ish routes
   runId: number | null     // valid numeric run id for processing route
+  materialId: number | null  // valid numeric material id for source route
   navigate: (route: Route, opts?: { replace?: boolean }) => void
   subscribe: (fn: () => void) => () => void
 }
@@ -81,13 +87,18 @@ export function createRouter(): Router {
     },
     get skillId() {
       const r = parse(window.location.pathname)
-      return r.name === "skill" || r.name === "learn" || r.name === "assessment" || r.name === "review"
+      return r.name === "skill" || r.name === "source" || r.name === "learn" ||
+             r.name === "assessment" || r.name === "review"
         ? idOf(r)
         : null
     },
     get runId() {
       const r = parse(window.location.pathname)
       return r.name === "processing" ? idOf(r) : null
+    },
+    get materialId() {
+      const r = parse(window.location.pathname)
+      return r.name === "source" && "materialId" in r ? Number(r.materialId) : null
     },
     navigate(route, opts) {
       const url = toPath(route)

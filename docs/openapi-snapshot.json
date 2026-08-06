@@ -163,6 +163,12 @@
       },
       "MaterialIn": {
         "properties": {
+          "filename": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Filename",
+            "type": "string"
+          },
           "skill_id": {
             "anyOf": [
               {
@@ -1086,6 +1092,48 @@
           }
         },
         "summary": "Api Materials"
+      }
+    },
+    "/api/materials/{material_id}": {
+      "get": {
+        "description": "Original uploaded source document (raw Markdown) for the source viewer.",
+        "operationId": "api_material_api_materials__material_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "material_id",
+            "required": true,
+            "schema": {
+              "title": "Material Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Api Material Api Materials  Material Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Material"
       }
     },
     "/api/review": {

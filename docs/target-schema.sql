@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS materials (
     raw_text         TEXT NOT NULL,
     normalized_text  TEXT NOT NULL,
     content_sha256   TEXT NOT NULL,
+    filename         TEXT DEFAULT '',
     created_at       TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_materials_skill ON materials(skill_id);

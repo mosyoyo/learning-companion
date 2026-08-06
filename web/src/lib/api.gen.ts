@@ -36,6 +36,7 @@ export interface LearningStart {
 }
 
 export interface MaterialIn {
+  filename?: string
   skill_id?: any
   skill_name?: string
   text: string

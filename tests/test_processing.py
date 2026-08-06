@@ -49,6 +49,36 @@ class TestMaterialIngestion(unittest.TestCase):
         b, _ = processing.ingest_material(1, RAFT + "\n另外内容", db)
         self.assertNotEqual(a, b)
 
+    def test_ingest_persists_filename(self) -> None:
+        db = _fresh_db()
+        mid, _ = processing.ingest_material(1, RAFT, db, filename="raft-notes.md")
+        con = processing.connect(db)
+        row = con.execute("SELECT filename FROM materials WHERE id=?", (mid,)).fetchone()
+        con.close()
+        self.assertEqual(row["filename"], "raft-notes.md")
+        # default for pasted text is empty
+        mid2, _ = processing.ingest_material(1, RAFT + "\n无文件名", db)
+        con = processing.connect(db)
+        row2 = con.execute("SELECT filename FROM materials WHERE id=?", (mid2,)).fetchone()
+        con.close()
+        self.assertEqual(row2["filename"], "")
+
+    def test_ensure_schema_adds_filename_to_existing_db(self) -> None:
+        # 存量库无 filename 列 -> ensure_schema 应通过 ALTER TABLE 补齐
+        td = tempfile.mkdtemp(prefix="lc-schema-")
+        db = Path(td) / "old.db"
+        import sqlite3
+        con = sqlite3.connect(db)
+        con.execute("CREATE TABLE materials (id INTEGER PRIMARY KEY, skill_id INTEGER, "
+                    "raw_text TEXT, normalized_text TEXT, content_sha256 TEXT, created_at TEXT)")
+        con.commit()
+        con.close()
+        processing.ensure_schema(db)
+        con = processing.connect(db)
+        cols = [r[1] for r in con.execute("PRAGMA table_info(materials)")]
+        con.close()
+        self.assertIn("filename", cols)
+
 
 class TestRunLifecycle(unittest.TestCase):
     def test_run_transitions_and_requeue(self) -> None:

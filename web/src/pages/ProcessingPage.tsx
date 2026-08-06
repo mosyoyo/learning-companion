@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { api } from "../lib/api"
 import { Button } from "../components/ui/Button"
 import { Card, CardBody, CardHeader } from "../components/ui/Card"
@@ -16,11 +16,13 @@ interface Run {
 }
 
 // ProcessingPage — 提取作业状态页（/processing/:runId）：轮询直到 verified/failed，
-// failed 提供重试按钮（有界），可直接加载/刷新恢复。
-export function ProcessingPage({ runId, onBack, refresh }: {
+// failed 提供重试按钮（有界），verified 后自动刷新全局并显示"查看技能"入口。
+export function ProcessingPage({ runId, skillId, onBack, refresh, onViewSkill }: {
   runId: number
+  skillId: number | null
   onBack: () => void
   refresh: () => void
+  onViewSkill?: () => void
 }) {
   const [run, setRun] = useState<Run | null>(null)
   const [loading, setLoading] = useState(true)
@@ -42,6 +44,15 @@ export function ProcessingPage({ runId, onBack, refresh }: {
       return () => clearTimeout(t)
     }
   }, [run?.status])
+
+  // 提取完成（verified/failed）后同步一次全局数据（花园/侧边栏），无需手动刷新
+  const terminalRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (run && (run.status === "verified" || run.status === "failed") && terminalRef.current !== run.status) {
+      terminalRef.current = run.status
+      refresh()
+    }
+  }, [run?.status, refresh])
 
   const retry = async () => {
     setRetrying(true); setError("")
@@ -116,9 +127,14 @@ export function ProcessingPage({ runId, onBack, refresh }: {
           {run?.status === "verified" && (
             <div className="space-y-2">
               <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证。</p>
-              <Button variant="danger" onClick={del} disabled={deleting}>
-                {deleting ? "删除中…" : "删除该提取及其单元"}
-              </Button>
+              <div className="flex gap-2">
+                {skillId !== null && onViewSkill && (
+                  <Button onClick={onViewSkill}>查看技能</Button>
+                )}
+                <Button variant="danger" onClick={del} disabled={deleting}>
+                  {deleting ? "删除中…" : "删除该提取及其单元"}
+                </Button>
+              </div>
             </div>
           )}
           {error && <p className="text-sm text-red-600">{error}</p>}

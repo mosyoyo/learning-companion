@@ -217,5 +217,98 @@ class TestMaterialJourney(unittest.TestCase):
             self.assertEqual(due, 1)
 
 
+class TestMarkdownSourceDocument(unittest.TestCase):
+    """Markdown-only upload boundary + source-document read-back (source viewer)."""
+
+    def _client(self, td: Path):
+        import os
+        db = td / "src.sqlite"
+        # 必须在 import app.main 之前设置 LC_DB_PATH，否则 study.resolve_db()
+        # 在模块导入期缓存默认路径。worker 是后台线程，env 必须保持到测试结束。
+        self._env_backup = {k: os.environ.get(k) for k in (
+            "LC_DB_PATH", "LC_DRAIN_STATE_FILE", "LC_DRAIN_LOCK_FILE",
+            "LC_WRITER_COUNT_FILE", "LC_MAINTENANCE_LOCK_FILE", "LC_EXTRACT_STUB")}
+        os.environ["LC_DB_PATH"] = str(db)
+        os.environ["LC_DRAIN_STATE_FILE"] = str(td / "drain.state.json")
+        os.environ["LC_DRAIN_LOCK_FILE"] = str(td / "drain.lock")
+        os.environ["LC_WRITER_COUNT_FILE"] = str(td / "writer_count.json")
+        os.environ["LC_MAINTENANCE_LOCK_FILE"] = str(td / "maintenance.lock")
+        os.environ["LC_EXTRACT_STUB"] = "verify"
+        processing.ensure_schema(db)
+        from app.main import app
+        from fastapi.testclient import TestClient
+        return TestClient(app)
+
+    def tearDown(self) -> None:
+        import os
+        for k, v in getattr(self, "_env_backup", {}).items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_markdown_upload_persists_filename_and_source(self) -> None:
+        import uuid
+        with tempfile.TemporaryDirectory() as td:
+            client = self._client(Path(td))
+            skill = f"源文档测试-{uuid.uuid4().hex[:8]}"
+            text = (f"# 标题\n\n强领导者通过多数确认后提交达成一致。\n\n"
+                    f"唯一片段 {uuid.uuid4().hex}")
+            r = client.post("/api/materials", json={
+                "skill_name": skill,
+                "text": text,
+                "filename": "notes.md",
+            })
+            self.assertEqual(r.status_code, 200, r.text)
+            body = r.json()
+            mid = body["material_id"]
+            self.assertEqual(body["status"], "queued")
+            # source document endpoint returns raw markdown + filename
+            src = client.get(f"/api/materials/{mid}")
+            self.assertEqual(src.status_code, 200)
+            d = src.json()
+            self.assertEqual(d["filename"], "notes.md")
+            self.assertEqual(d["raw_text"], text)
+            self.assertEqual(d["skill_id"], body["skill_id"])
+            # runs list exposes filename
+            runs = client.get(f"/api/skills/{body['skill_id']}/runs").json()["runs"]
+            self.assertTrue(any(x["material_filename"] == "notes.md" for x in runs))
+            # source_material linkage: commit_candidates wires every candidate to its material
+            db_path = Path(td) / "src.sqlite"
+            norm = processing.normalize_text(text)
+            idx = norm.find("强领导者")
+            stats = processing.commit_candidates(body["skill_id"], mid, [
+                {"content": "强领导者通过多数确认后提交达成一致。", "source_start": idx,
+                 "source_end": idx + 4, "source_quote": "强领导者",
+                 "key_points": [], "example": "", "pitfall": ""},
+            ], db_path=db_path)
+            self.assertEqual(stats["verified"], 1)
+            con = processing.connect(db_path)
+            row = con.execute(
+                "SELECT source_material FROM learning_units WHERE skill_id=? AND status='verified' LIMIT 1",
+                (body["skill_id"],)).fetchone()
+            con.close()
+            self.assertIsNotNone(row)
+            self.assertEqual(row["source_material"], str(mid))
+
+    def test_non_markdown_filename_rejected(self) -> None:
+        import uuid
+        with tempfile.TemporaryDirectory() as td:
+            client = self._client(Path(td))
+            r = client.post("/api/materials", json={
+                "skill_name": f"x-{uuid.uuid4().hex[:8]}",
+                "text": "一段足够长的正文内容用于通过校验。",
+                "filename": "notes.txt",
+            })
+            self.assertEqual(r.status_code, 422)
+            self.assertIn("Markdown", r.json()["detail"])
+
+    def test_missing_material_404(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            client = self._client(Path(td))
+            r = client.get("/api/materials/999999")
+            self.assertEqual(r.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

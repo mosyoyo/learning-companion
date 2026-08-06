@@ -127,6 +127,17 @@ class MaterialIn(BaseModel):
     skill_id: Optional[int] = None
     skill_name: str = Field(default="", max_length=100)
     text: str = Field(min_length=1, max_length=500_000)
+    filename: str = Field(default="", max_length=255)
+
+
+def _validate_markdown_filename(filename: str) -> str:
+    """Boundary check: only .md / .markdown uploads are accepted (case-insensitive)."""
+    name = filename.strip()
+    if not name:
+        return ""
+    if not name.lower().endswith((".md", ".markdown")):
+        raise HTTPException(422, "仅支持 Markdown 文件（.md / .markdown）")
+    return name
 
 
 def _study_error(exc: study.StudyError) -> HTTPException:
@@ -202,6 +213,8 @@ def api_materials(req: MaterialIn) -> dict:
     try:
         try:
             db_path = study.resolve_db()
+            # 先做 Markdown 文件名边界校验，再触碰数据库（422 优先于任何 DB 冲突）
+            filename = _validate_markdown_filename(req.filename)
             # create a skill inline in the target schema when only skill_name is given
             skill_id = req.skill_id
             if skill_id is None:
@@ -225,7 +238,8 @@ def api_materials(req: MaterialIn) -> dict:
                     con.close()
                 if exists is None:
                     raise HTTPException(404, "skill not found")
-            mid, created = processing.ingest_material(skill_id, req.text, db_path=db_path)
+            mid, created = processing.ingest_material(
+                skill_id, req.text, db_path=db_path, filename=filename)
             rid = processing.create_run(mid, "Qwen2.5-32B-AWQ", db_path=db_path)
         except sqlite3.Error as e:
             raise HTTPException(422, f"material ingestion failed: {e}") from e
@@ -327,12 +341,28 @@ def api_skill_runs(skill_id: int) -> dict:
     try:
         rows = con.execute(
             "SELECT r.id, r.material_id, r.status, r.model, r.error_detail, r.retries, r.created_at, "
-            "       m.normalized_text AS material_text "
+            "       m.normalized_text AS material_text, m.filename AS material_filename "
             "FROM extraction_runs r JOIN materials m ON m.id = r.material_id "
             "WHERE m.skill_id=? ORDER BY r.id DESC", (skill_id,)).fetchall()
     finally:
         con.close()
     return {"runs": [dict(r) for r in rows]}
+
+
+@app.get("/api/materials/{material_id}")
+def api_material(material_id: int) -> dict:
+    """Original uploaded source document (raw Markdown) for the source viewer."""
+    db_path = study.resolve_db()
+    con = processing.connect(db_path)
+    try:
+        row = con.execute(
+            "SELECT id, skill_id, raw_text, filename, created_at FROM materials WHERE id=?",
+            (material_id,)).fetchone()
+    finally:
+        con.close()
+    if row is None:
+        raise HTTPException(404, "material not found")
+    return dict(row)
 
 
 @app.get("/api/sessions")

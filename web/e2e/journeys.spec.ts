@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test"
+import { writeFileSync, mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 // journeys.spec.ts — Todo 10: import→verified→learn→assessment→due review.
 // Runs against the PRODUCTION fallback server (E2E_BASE_URL), not Vite dev.
@@ -11,9 +14,18 @@ const OVERDUE_SKILL = process.env.E2E_OVERDUE_SKILL_ID ?? "3"   // fixture --ove
 const ANSWER = "Raft 通过强领导者简化共识协议，日志由领导者复制、多数确认后提交。"   // unit content (must never leak on assessment/review)
 
 async function importMaterial(page: import("@playwright/test").Page, skillName: string, text: string) {
+  // UploadPage is drag/drop Markdown-only (no paste textarea). Write the source
+  // to a temp .md file and feed it through the hidden file input — equivalent to
+  // the user picking the file (Playwright drives the same onChange).
+  const dir = mkdtempSync(join(tmpdir(), "lc-e2e-"))
+  const file = join(dir, "material.md")
+  writeFileSync(file, text, "utf8")
   await page.goto(`${BASE}/upload`)
   await page.getByPlaceholder("例如：Raft 共识算法").fill(skillName)
-  await page.getByPlaceholder("在此粘贴资料正文…").fill(text)
+  await page.setInputFiles('input[type="file"]', file)
+  // skill name field keeps the manually typed value (autofill only applies when empty)
+  await expect(page.getByPlaceholder("例如：Raft 共识算法")).toHaveValue(skillName)
+  await expect(page.getByText(/material\.md/).first()).toBeVisible() // filename shown in dropzone
   await page.getByRole("button", { name: "创建导入" }).click()
   // lands on /processing/:runId
   await page.waitForURL(/\/processing\/\d+/)
@@ -76,5 +88,34 @@ test.describe("import → verified → learn → assessment → due review", () 
     const body = await page.locator("body").innerText()
     expect(body).not.toContain(ANSWER)
     await expect(page.getByText(/来源提示：/)).toBeVisible()
+  })
+
+  test("markdown source document is persisted and rendered from the skill detail page", async ({ page }) => {
+    // upload a markdown file with structure visible after rendering; the stub
+    // extractor uses the FIRST sentence (must contain STUB_KEYS to pass entailment)
+    const mdText = "强领导者通过多数确认后提交达成一致。\n\n# 标题单元\n\n**加粗要点**\n\n- 列表项一\n- 列表项二"
+    await importMaterial(page, `SourceView-${Date.now()}`, mdText)
+    await expect(page.getByText(/verified/)).toBeVisible({ timeout: 20_000 })
+    // source document link is reachable from the run card on the skill detail page
+    await page.getByRole("button", { name: "查看技能" }).click()
+    await page.waitForURL(/\/skills\/\d+/)
+    await page.getByRole("button", { name: /查看源文档/ }).first().click()
+    await page.waitForURL(/\/source\/\d+/)
+    // raw markdown is rendered: heading + bold + list visible
+    await expect(page.getByRole("heading", { name: "标题单元" })).toBeVisible()
+    await expect(page.getByText("加粗要点")).toBeVisible()
+    await expect(page.getByText("列表项一")).toBeVisible()
+    // filename shown on the source page
+    await expect(page.getByText(/material\.md/).first()).toBeVisible()
+  })
+
+  test("non-markdown file is rejected on the upload page", async ({ page }) => {
+    const dir = mkdtempSync(join(tmpdir(), "lc-e2e-"))
+    const file = join(dir, "notes.txt")
+    writeFileSync(file, "这是文本内容，不是 markdown。", "utf8")
+    await page.goto(`${BASE}/upload`)
+    await page.getByPlaceholder("例如：Raft 共识算法").fill("非 Markdown")
+    await page.setInputFiles('input[type="file"]', file)
+    await expect(page.getByText(/仅支持 Markdown/)).toBeVisible()
   })
 })

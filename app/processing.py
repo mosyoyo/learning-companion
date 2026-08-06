@@ -69,9 +69,16 @@ def connect(db_path: Path | None = None) -> sqlite3.Connection:
 def ensure_schema(db_path: Path | None = None) -> None:
     migration = Path(__file__).resolve().parent.parent / "db" / "migrations" / "0001_initial.sql"
     con = connect(db_path)
-    con.executescript(migration.read_text())
-    con.commit()
-    con.close()
+    try:
+        con.executescript(migration.read_text())
+        # 存量库兼容：materials.filename 是新增列（0001 增量），CREATE TABLE IF NOT EXISTS
+        # 不会给已存在的表补列，这里显式 ALTER TABLE 补齐（幂等）。
+        cols = [r[1] for r in con.execute("PRAGMA table_info(materials)")]
+        if "filename" not in cols:
+            con.execute("ALTER TABLE materials ADD COLUMN filename TEXT DEFAULT ''")
+        con.commit()
+    finally:
+        con.close()
 
 
 def normalize_text(text: str) -> str:
@@ -90,19 +97,28 @@ def normalize_key(s: str) -> str:
 
 # ---- material ingestion ---------------------------------------------------------------
 
-def ingest_material(skill_id: int, text: str, db_path: Path | None = None) -> tuple[int, bool]:
-    """Create material (idempotent by content_sha256). Returns (material_id, created)."""
+def ingest_material(skill_id: int, text: str, db_path: Path | None = None,
+                    filename: str = "") -> tuple[int, bool]:
+    """Create material (idempotent by skill + content_sha256). Returns (material_id, created).
+
+    Idempotency is scoped PER SKILL: uploading the same text to a different skill
+    creates a distinct material (each skill owns its source document), while
+    re-uploading to the same skill reuses the row. `filename` is the original
+    uploaded Markdown file name ('' for pasted text).
+    """
     con = connect(db_path)
     norm = normalize_text(text)
     sha = hashlib.sha256(norm.encode()).hexdigest()
-    row = con.execute("SELECT id FROM materials WHERE content_sha256=?", (sha,)).fetchone()
+    row = con.execute(
+        "SELECT id FROM materials WHERE skill_id=? AND content_sha256=?",
+        (skill_id, sha)).fetchone()
     if row:
         con.close()
         return row["id"], False
     cur = con.execute(
-        "INSERT INTO materials(skill_id, raw_text, normalized_text, content_sha256, created_at) "
-        "VALUES(?,?,?,?,?)",
-        (skill_id, text, norm, sha, _now()),
+        "INSERT INTO materials(skill_id, raw_text, normalized_text, content_sha256, filename, created_at) "
+        "VALUES(?,?,?,?,?,?)",
+        (skill_id, text, norm, sha, filename, _now()),
     )
     con.commit()
     mid = cur.lastrowid
@@ -334,6 +350,8 @@ def commit_candidates(skill_id: int, material_id: int, candidates: list[dict],
     stats = {"verified": 0, "duplicate": 0, "rejected": 0}
     try:
         for c in candidates:
+            # 单元到材料的真实关联（schema source_material TEXT = material_id）
+            c["source_material"] = str(material_id)
             ok, err = validate_unit_source(c, material)
             if not ok:
                 stats["rejected"] += 1

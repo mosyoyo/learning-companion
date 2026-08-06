@@ -10,6 +10,7 @@ interface Unit {
   skill_id: number
   content: string
   source_quote?: string | null
+  source_material?: string | null
   key_points?: string[]
   example?: string | null
   pitfall?: string | null
@@ -28,13 +29,14 @@ interface Run {
 }
 
 // SkillDetailPage — 材料/作业来源 + 已验证单元进度 + 仅有效下一步动作（Todo 10）。
-export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessment, onProcessing }: {
+export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessment, onProcessing, onSource }: {
   skillId: number
   onBack: () => void
   onReview: () => void
   onLearn: () => void
   onAssessment: () => void
   onProcessing: (runId: number) => void
+  onSource: (materialId: number) => void
 }) {
   const [garden, setGarden] = useState<{ name: string; growth_value: number; status: string } | null>(null)
   const [units, setUnits] = useState<Unit[]>([])
@@ -53,6 +55,14 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
       .catch(() => {})
   }
   useEffect(load, [skillId])
+
+  // 有运行中/排队作业时轮询，提取完成后自动刷新单元列表（无需手动刷新）
+  useEffect(() => {
+    const hasPending = runs.some((r) => r.status === "queued" || r.status === "running")
+    if (!hasPending) return
+    const t = setTimeout(load, 1500)
+    return () => clearTimeout(t)
+  }, [runs])
 
   const del = async () => {
     if (!window.confirm(`删除技能「${garden?.name ?? skillId}」及其全部材料、单元、作业？此操作不可撤销。`)) return
@@ -117,6 +127,10 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
                   <button onClick={() => onProcessing(r.id)} className="text-left text-sm font-medium text-accent hover:underline">
                     作业 #{r.id} · 材料 #{r.material_id}
                   </button>
+                  <button onClick={() => onSource(r.material_id)}
+                    className="ml-2 text-xs text-zinc-400 hover:text-accent hover:underline">
+                    查看源文档
+                  </button>
                   {r.material_text && <div className="mt-1 truncate text-xs text-zinc-400">{r.material_text.slice(0, 80)}…</div>}
                   {r.status === "failed" && r.error_detail && (
                     <div className="mt-1 text-xs text-red-600">失败：{r.error_detail}</div>
@@ -148,7 +162,15 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
                   <span className="mr-2 font-mono text-xs text-zinc-400">{i + 1}</span>
                   {u.content}
                 </div>
-                <Badge tone="success">verified</Badge>
+                <div className="flex shrink-0 items-center gap-2">
+                  {u.source_material && (
+                    <button onClick={() => onSource(Number(u.source_material))}
+                      className="text-xs text-zinc-400 hover:text-accent hover:underline">
+                      查看来源
+                    </button>
+                  )}
+                  <Badge tone="success">verified</Badge>
+                </div>
               </div>
               {u.key_points && u.key_points.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1 pl-6">
