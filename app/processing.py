@@ -42,12 +42,23 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+_WAL_INITIALIZED: set[str] = set()
+
+
 def connect(db_path: Path | None = None) -> sqlite3.Connection:
     p = Path(db_path) if db_path else DEFAULT_DB
     p.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(p, timeout=30)
     con.row_factory = sqlite3.Row
-    con.execute("PRAGMA journal_mode=WAL")
+    # journal_mode=WAL is PERSISTENT for the database file — running the pragma
+    # on every connection makes concurrent requests take an exclusive lock and
+    # deadlock under load (all worker threads spin on futex). Set it once per
+    # database process; later connections skip it entirely.
+    key = str(p.resolve())
+    if key not in _WAL_INITIALIZED:
+        con.execute("PRAGMA journal_mode=WAL")
+        _WAL_INITIALIZED.add(key)
+    con.execute("PRAGMA busy_timeout=5000")
     con.execute("PRAGMA foreign_keys=ON")
     return con
 
