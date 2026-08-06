@@ -26,6 +26,7 @@ export function ProcessingPage({ runId, onBack, refresh }: {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [retrying, setRetrying] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const load = () => {
     setLoading(true); setError("")
@@ -49,6 +50,16 @@ export function ProcessingPage({ runId, onBack, refresh }: {
       setRun((r) => r ? { ...r, status: "queued" } : r)
       refresh()
     } catch (e) { setError((e as Error).message) } finally { setRetrying(false) }
+  }
+
+  const del = async () => {
+    if (!window.confirm(`删除提取作业 #${runId} 及其产生的单元？`)) return
+    setDeleting(true); setError("")
+    try {
+      await api.deleteExtractionRun(runId)
+      refresh()
+      onBack()
+    } catch (e) { setError((e as Error).message); setDeleting(false) }
   }
 
   if (loading && !run) return <div className="flex min-h-dvh items-center justify-center"><Spinner className="h-6 w-6" /></div>
@@ -92,13 +103,23 @@ export function ProcessingPage({ runId, onBack, refresh }: {
           {run?.status === "failed" && (
             <div className="space-y-2">
               <p className="text-sm text-red-600">{run.error_detail ?? "提取失败"}</p>
-              <Button variant="secondary" onClick={retry} disabled={retrying}>
-                {retrying ? <><Spinner /> 重试中</> : `重试（已重试 ${run.retries ?? 0} 次）`}
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={retry} disabled={retrying}>
+                  {retrying ? <><Spinner /> 重试中</> : `重试（已重试 ${run.retries ?? 0} 次）`}
+                </Button>
+                <Button variant="danger" onClick={del} disabled={deleting}>
+                  {deleting ? "删除中…" : "删除"}
+                </Button>
+              </div>
             </div>
           )}
           {run?.status === "verified" && (
-            <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证。</p>
+            <div className="space-y-2">
+              <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证。</p>
+              <Button variant="danger" onClick={del} disabled={deleting}>
+                {deleting ? "删除中…" : "删除该提取及其单元"}
+              </Button>
+            </div>
           )}
           {error && <p className="text-sm text-red-600">{error}</p>}
         </CardBody>

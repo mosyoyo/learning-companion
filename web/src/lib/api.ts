@@ -134,6 +134,12 @@ export const api = {
   async retryExtractionRun(runId: number) {
     return j(await jf(`/api/extraction-runs/${runId}/retry`, { method: "POST" }))
   },
+  async deleteExtractionRun(runId: number) {
+    return j(await jf(`/api/extraction-runs/${runId}`, { method: "DELETE" }))
+  },
+  async deleteSkill(skillId: number) {
+    return j(await jf(`/api/skills/${skillId}`, { method: "DELETE" }))
+  },
   async getUnit(unitId: number) {
     return j<Record<string, unknown>>(await jf(`/api/units/${unitId}`))
   },

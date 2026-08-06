@@ -69,14 +69,20 @@ class TestRunLifecycle(unittest.TestCase):
         self.assertEqual(st2["status"], processing.RUN_QUEUED)
         self.assertEqual(st1["status"], processing.RUN_VERIFIED)
 
-    def test_retry_bounded(self) -> None:
+    def test_retry_unlimited_but_only_failed(self) -> None:
         db = _fresh_db()
         mid, _ = processing.ingest_material(1, RAFT, db)
         rid = processing.create_run(mid, "Qwen3", db)
         processing.mark_run(rid, processing.RUN_FAILED, "boom", db)
-        for _ in range(processing.MAX_RETRY):
+        # manual retries are unlimited: retry past MAX_RETRY keeps working
+        # (each retry queues the run; the worker failing again returns it to failed)
+        for _ in range(processing.MAX_RETRY + 2):
             self.assertTrue(processing.retry_failed_run(rid, db))
-        self.assertFalse(processing.retry_failed_run(rid, db))  # exhausted
+            processing.mark_run(rid, processing.RUN_FAILED, "boom again", db)
+        # but only a FAILED run may be retried
+        processing.mark_run(rid, processing.RUN_VERIFIED, None, db)
+        self.assertFalse(processing.retry_failed_run(rid, db))
+        self.assertFalse(processing.retry_failed_run(999999, db))  # missing run
 
 
 class TestSourceValidation(unittest.TestCase):

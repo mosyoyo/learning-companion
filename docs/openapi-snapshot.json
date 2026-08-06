@@ -827,6 +827,45 @@
       }
     },
     "/api/extraction-runs/{run_id}": {
+      "delete": {
+        "operationId": "api_extraction_run_delete_api_extraction_runs__run_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Api Extraction Run Delete Api Extraction Runs  Run Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Extraction Run Delete"
+      },
       "get": {
         "operationId": "api_extraction_run_api_extraction_runs__run_id__get",
         "parameters": [
@@ -1523,6 +1562,45 @@
       }
     },
     "/api/skills/{skill_id}": {
+      "delete": {
+        "operationId": "api_skill_delete_api_skills__skill_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill_id",
+            "required": true,
+            "schema": {
+              "title": "Skill Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Api Skill Delete Api Skills  Skill Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Skill Delete"
+      },
       "get": {
         "operationId": "get_skill_api_skills__skill_id__get",
         "parameters": [

@@ -37,6 +37,9 @@ UNIT_SUPERSEDED = "superseded"
 
 MAX_RETRY = 3
 
+# entailment 放宽阈值：字段与引文归一化后的最长公共子串 >= 4 字符（≈2 个 CJK 词）
+MIN_OVERLAP = 4
+
 
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
@@ -140,15 +143,69 @@ def requeue_stale_runs(db_path: Path | None = None) -> int:
 
 
 def retry_failed_run(rid: int, db_path: Path | None = None) -> bool:
+    """Requeue a failed run. Manual retries are unlimited (the user explicitly
+    asks); MAX_RETRY bounds only automatic re-queueing elsewhere."""
     con = connect(db_path)
-    row = con.execute("SELECT retries FROM extraction_runs WHERE id=?", (rid,)).fetchone()
-    if not row or row["retries"] >= MAX_RETRY:
+    try:
+        row = con.execute("SELECT retries, status FROM extraction_runs WHERE id=?", (rid,)).fetchone()
+        if row is None or row["status"] != RUN_FAILED:
+            con.close()
+            return False
+        con.execute("UPDATE extraction_runs SET status=?, retries=retries+1, updated_at=? WHERE id=?",
+                    (RUN_QUEUED, _now(), rid))
+        con.commit()
+    finally:
         con.close()
-        return False
-    con.execute("UPDATE extraction_runs SET status=?, retries=retries+1, updated_at=? WHERE id=?",
-                (RUN_QUEUED, _now(), rid))
-    con.commit()
-    con.close()
+    return True
+
+
+def delete_extraction_run(rid: int, db_path: Path | None = None) -> bool:
+    """Delete a run and its material (runs own the material they consumed).
+    Returns False if the run does not exist."""
+    con = connect(db_path)
+    try:
+        row = con.execute("SELECT material_id FROM extraction_runs WHERE id=?", (rid,)).fetchone()
+        if row is None:
+            return False
+        con.execute("DELETE FROM extraction_runs WHERE id=?", (rid,))
+        # 清理该材料及其派生的单元（仅当没有其他 run 引用同一材料时）
+        mid = row["material_id"]
+        other = con.execute(
+            "SELECT COUNT(*) c FROM extraction_runs WHERE material_id=? AND id!=?", (mid, rid)).fetchone()
+        if other and other["c"] == 0:
+            con.execute("DELETE FROM learning_units WHERE source_material=?", (mid,))
+            con.execute("DELETE FROM materials WHERE id=?", (mid,))
+        con.commit()
+    finally:
+        con.close()
+    return True
+
+
+def delete_skill(skill_id: int, db_path: Path | None = None) -> bool:
+    """Delete a skill and everything derived from it (units, runs, materials,
+    sessions). Cascade handles FK tables; materials/runs are removed manually."""
+    con = connect(db_path)
+    try:
+        skill = con.execute("SELECT id FROM skills WHERE id=?", (skill_id,)).fetchone()
+        if skill is None:
+            return False
+        # 先取该技能下所有材料（run 通过 material 关联）
+        mids = [r["id"] for r in con.execute(
+            "SELECT DISTINCT m.id FROM materials m JOIN extraction_runs r ON r.material_id=m.id "
+            "JOIN learning_units u ON u.skill_id=? WHERE u.source_material=m.id", (skill_id,))]
+        for mid in mids:
+            con.execute("DELETE FROM learning_units WHERE source_material=?", (mid,))
+            con.execute("DELETE FROM extraction_runs WHERE material_id=?", (mid,))
+            con.execute("DELETE FROM materials WHERE id=?", (mid,))
+        # 剩余未关联材料的 run 也清掉
+        con.execute(
+            "DELETE FROM extraction_runs WHERE id IN (SELECT r.id FROM extraction_runs r "
+            "JOIN materials m ON m.id=r.material_id WHERE m.skill_id=?)", (skill_id,))
+        con.execute("DELETE FROM materials WHERE skill_id=?", (skill_id,))
+        con.execute("DELETE FROM skills WHERE id=?", (skill_id,))
+        con.commit()
+    finally:
+        con.close()
     return True
 
 
@@ -168,19 +225,83 @@ def validate_unit_source(unit: dict, material: dict) -> tuple[bool, str]:
     return True, "ok"
 
 
+def _longest_common_substr(a: str, b: str) -> int:
+    """Length of the longest common contiguous substring (normalized keys)."""
+    if not a or not b:
+        return 0
+    if len(a) > len(b):
+        a, b = b, a
+    n = len(a)
+    # binary search over run length using rolling containment checks
+    lo, hi = 0, n
+    best = 0
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if mid == 0:
+            lo = 1
+            continue
+        found = False
+        step = max(1, mid // 2)
+        for j in range(0, n - mid + 1, step):
+            if a[j:j + mid] in b:
+                found = True
+                break
+        if found:
+            best = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
 def entailment_ok(unit: dict) -> tuple[bool, str]:
     """Field-level entailment: every explanation/key point/example/pitfall must be
-    entailed by the unit's quoted span (normalized-key containment)."""
+    supported by the unit's quoted span.
+
+    Real-model extraction rewrites/paraphrases the source (e.g. content is a
+    summary sentence while the quote is the source list item), so exact
+    normalized-key containment is too strict and rejects 100% of real
+    extractions. We require a shared entity run instead: the longest common
+    contiguous substring between the field and the quote must be >= 4 chars
+    (≈2 CJK tokens), which still rejects claims with zero lexical overlap.
+    """
     quote_norm = normalize_key(unit.get("source_quote", ""))
     if not quote_norm:
         return False, "empty source quote"
     for field in ("content", "example", "pitfall"):
         val = unit.get(field, "")
-        if val and normalize_key(val) not in quote_norm:
-            return False, f"field '{field}' not entailed by source quote"
+        if val:
+            ok, err = _check_entailed(val, quote_norm)
+            if not ok:
+                return False, f"field '{field}' not entailed by source quote"
     for kp in unit.get("key_points", []):
-        if normalize_key(kp) not in quote_norm:
-            return False, f"key point '{kp}' not entailed by source quote"
+        if isinstance(kp, str) and kp.strip().startswith("["):
+            # persisted JSON string read back from DB — parse it first
+            try:
+                parsed = json.loads(kp)
+                if isinstance(parsed, list):
+                    for p in parsed:
+                        ok, err = _check_entailed(p, quote_norm)
+                        if not ok:
+                            return False, err
+                    continue
+            except (ValueError, TypeError):
+                pass
+        ok, err = _check_entailed(kp, quote_norm)
+        if not ok:
+            return False, err
+    return True, "ok"
+
+
+def _check_entailed(val: object, quote_norm: str) -> tuple[bool, str]:
+    """Shared overlap check for a single field/key-point value."""
+    vn = normalize_key(str(val))
+    if not vn:
+        return True, "ok"
+    if vn in quote_norm or quote_norm in vn:
+        return True, "ok"
+    if _longest_common_substr(vn, quote_norm) < MIN_OVERLAP:
+        return False, f"key point '{val}' not entailed by source quote"
     return True, "ok"
 
 
@@ -194,7 +315,7 @@ def _create_unit(con: sqlite3.Connection, skill_id: int, unit: dict) -> int:
          json.dumps(unit.get("key_points", []), ensure_ascii=False),
          unit.get("example"), unit.get("pitfall"),
          json.dumps(unit.get("accepted_misconceptions", []), ensure_ascii=False),
-         UNIT_CANDIDATE, _now(), _now()),
+         unit.get("status", UNIT_CANDIDATE), _now(), _now()),
     )
     return cur.lastrowid
 

@@ -41,6 +41,7 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
   const [runs, setRuns] = useState<Run[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [deleting, setDeleting] = useState(false)
 
   const load = () => {
     setLoading(true); setError("")
@@ -52,6 +53,15 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
       .catch(() => {})
   }
   useEffect(load, [skillId])
+
+  const del = async () => {
+    if (!window.confirm(`删除技能「${garden?.name ?? skillId}」及其全部材料、单元、作业？此操作不可撤销。`)) return
+    setDeleting(true); setError("")
+    try {
+      await api.deleteSkill(skillId)
+      onBack()
+    } catch (e) { setError((e as Error).message); setDeleting(false) }
+  }
 
   if (loading) return <div className="flex min-h-dvh items-center justify-center"><Spinner className="h-6 w-6" /></div>
   if (error && !garden) return <div className="mx-auto max-w-4xl px-6 py-8 text-sm text-red-600">{error}</div>
@@ -71,9 +81,14 @@ export function SkillDetailPage({ skillId, onBack, onReview, onLearn, onAssessme
             生长值 {garden?.growth_value ?? 0}/100（派生） · {garden?.status ?? "—"}
           </p>
         </div>
-        <Badge tone={garden?.status === "成熟" ? "success" : garden?.status === "衰退" ? "danger" : "default"}>
-          {garden?.status ?? "—"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge tone={garden?.status === "成熟" ? "success" : garden?.status === "衰退" ? "danger" : "default"}>
+            {garden?.status ?? "—"}
+          </Badge>
+          <Button variant="danger" onClick={del} disabled={deleting} className="!px-2 !py-1 text-xs">
+            {deleting ? "删除中…" : "删除"}
+          </Button>
+        </div>
       </div>
 
       {/* 有效下一步：仅当有已验证单元时提供学习/评估；复习按到期进入 */}

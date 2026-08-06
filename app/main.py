@@ -265,6 +265,34 @@ def api_extraction_retry(run_id: int) -> dict:
     return {"ok": True, "run_id": run_id, "status": processing.RUN_QUEUED}
 
 
+@app.delete("/api/extraction-runs/{run_id}")
+def api_extraction_run_delete(run_id: int) -> dict:
+    fd = _writer_enter()
+    if fd is None:
+        raise _read_only_error()
+    try:
+        ok = processing.delete_extraction_run(run_id, db_path=study.resolve_db())
+    finally:
+        _writer_exit(fd)
+    if not ok:
+        raise HTTPException(404, "extraction run not found")
+    return {"ok": True, "run_id": run_id}
+
+
+@app.delete("/api/skills/{skill_id}")
+def api_skill_delete(skill_id: int) -> dict:
+    fd = _writer_enter()
+    if fd is None:
+        raise _read_only_error()
+    try:
+        ok = processing.delete_skill(skill_id, db_path=study.resolve_db())
+    finally:
+        _writer_exit(fd)
+    if not ok:
+        raise HTTPException(404, "skill not found")
+    return {"ok": True, "skill_id": skill_id}
+
+
 @app.get("/api/units/{unit_id}")
 def api_unit(unit_id: int) -> dict:
     db_path = study.resolve_db()

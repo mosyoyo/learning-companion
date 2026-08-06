@@ -63,11 +63,11 @@ export default function App() {
       main = <UploadPage onImported={(runId) => { navigate({ name: "processing", runId: String(runId) }); refresh() }} />
       break
     case "processing":
-      main = <ProcessingPage runId={runId as number} onBack={() => navigate({ name: "garden" })} refresh={refresh} />
+      main = <ProcessingPage runId={runId as number} onBack={() => { refresh(); navigate({ name: "garden" }) }} refresh={refresh} />
       break
     case "skill":
       main = <SkillDetailPage skillId={skillId as number}
-        onBack={() => navigate({ name: "garden" })}
+        onBack={() => { refresh(); navigate({ name: "garden" }) }}
         onReview={() => navigate({ name: "review", skillId: String(skillId) })}
         onLearn={() => navigate({ name: "learn", skillId: String(skillId) })}
         onAssessment={() => navigate({ name: "assessment", skillId: String(skillId) })}
