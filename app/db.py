@@ -20,13 +20,15 @@ Design notes:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from datetime import datetime, date
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DB_PATH = DATA_DIR / "learning.db"
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# LC_DB_PATH 环境变量覆盖（disposable QA / 本地盘避免 NFS 抖动卡死），与 study.py 保持一致
+DB_PATH = Path(os.environ.get("LC_DB_PATH", str(DATA_DIR / "learning.db")))
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 # 生长值状态分档
 STATUS_BUD = "萌芽"        # 0-30
