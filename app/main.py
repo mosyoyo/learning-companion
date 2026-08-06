@@ -256,7 +256,9 @@ def api_extraction_run(run_id: int) -> dict:
     db_path = study.resolve_db()
     con = processing.connect(db_path)
     try:
-        row = con.execute("SELECT * FROM extraction_runs WHERE id=?", (run_id,)).fetchone()
+        row = con.execute(
+            "SELECT r.*, m.skill_id AS skill_id FROM extraction_runs r "
+            "JOIN materials m ON m.id = r.material_id WHERE r.id=?", (run_id,)).fetchone()
     finally:
         con.close()
     if row is None:

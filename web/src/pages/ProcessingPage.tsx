@@ -8,6 +8,7 @@ import { Spinner } from "../components/ui/Spinner"
 interface Run {
   id: number
   material_id: number
+  skill_id?: number | null
   status: string
   model?: string | null
   error_detail?: string | null
@@ -22,35 +23,43 @@ export function ProcessingPage({ runId, skillId, onBack, refresh, onViewSkill }:
   skillId: number | null
   onBack: () => void
   refresh: () => void
-  onViewSkill?: () => void
+  onViewSkill?: (skillId: number) => void
 }) {
   const [run, setRun] = useState<Run | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [retrying, setRetrying] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // 轮询状态：初载 + 定时轮询（setInterval，不依赖 status 触发——单次请求失败
+  // 不会杀死轮询，直到终态或组件卸载才停止）
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const load = () => {
-    setLoading(true); setError("")
+    setError("")
     void api.getExtractionRun(runId).then((d: any) => {
       setRun(d); setLoading(false)
-    }).catch((e) => { setError((e as Error).message); setLoading(false) })
+    }).catch(() => { /* 保留当前 run，等待下一轮；不置 loading=false 以免闪屏 */ })
   }
-  useEffect(load, [runId])
 
   useEffect(() => {
-    if (run?.status === "queued" || run?.status === "running") {
-      const t = setTimeout(load, 1500)
-      return () => clearTimeout(t)
+    setLoading(true); setError("")
+    load()
+    // 每 1.5s 轮询一次直到终态；clear 由终态 effect 或卸载执行
+    pollRef.current = setInterval(load, 1500)
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current)
     }
-  }, [run?.status])
+  }, [runId])
 
-  // 提取完成（verified/failed）后同步一次全局数据（花园/侧边栏），无需手动刷新
+  // 终态（verified/failed）停止轮询 + 同步一次全局数据
   const terminalRef = useRef<string | null>(null)
   useEffect(() => {
-    if (run && (run.status === "verified" || run.status === "failed") && terminalRef.current !== run.status) {
-      terminalRef.current = run.status
-      refresh()
+    if (run && (run.status === "verified" || run.status === "failed")) {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+      if (terminalRef.current !== run.status) {
+        terminalRef.current = run.status
+        refresh()
+      }
     }
   }, [run?.status, refresh])
 
@@ -59,6 +68,9 @@ export function ProcessingPage({ runId, skillId, onBack, refresh, onViewSkill }:
     try {
       await api.retryExtractionRun(runId)
       setRun((r) => r ? { ...r, status: "queued" } : r)
+      // 重新开始轮询（终态 effect 之前停掉了 interval）
+      terminalRef.current = null
+      if (!pollRef.current) pollRef.current = setInterval(load, 1500)
       refresh()
     } catch (e) { setError((e as Error).message) } finally { setRetrying(false) }
   }
@@ -126,10 +138,10 @@ export function ProcessingPage({ runId, skillId, onBack, refresh, onViewSkill }:
           )}
           {run?.status === "verified" && (
             <div className="space-y-2">
-              <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证。</p>
+              <p className="text-sm text-emerald-700">全部单元已通过来源校验与 entailment 验证，可以开始学习了。</p>
               <div className="flex gap-2">
-                {skillId !== null && onViewSkill && (
-                  <Button onClick={onViewSkill}>查看技能</Button>
+                {(skillId !== null || run.skill_id != null) && onViewSkill && (
+                  <Button onClick={() => onViewSkill!(Number(skillId ?? run.skill_id))}>查看技能</Button>
                 )}
                 <Button variant="danger" onClick={del} disabled={deleting}>
                   {deleting ? "删除中…" : "删除该提取及其单元"}

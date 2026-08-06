@@ -72,7 +72,7 @@ export default function App() {
       main = <ProcessingPage runId={runId as number} skillId={runSkillId}
         onBack={() => { refresh(); navigate({ name: "garden" }) }}
         refresh={refresh}
-        onViewSkill={runSkillId !== null ? () => { refresh(); navigate({ name: "skill", skillId: String(runSkillId) }) } : undefined} />
+        onViewSkill={(sid: number) => { refresh(); navigate({ name: "skill", skillId: String(sid) }) }} />
       break
     case "skill":
       main = <SkillDetailPage skillId={skillId as number}
