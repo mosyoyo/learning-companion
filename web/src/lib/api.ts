@@ -59,7 +59,7 @@ async function jf(input: RequestInfo | URL, init?: RequestInit): Promise<Respons
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
   try {
-    return await jf(input, { ...init, signal: controller.signal })
+    return await fetch(input, { ...init, signal: controller.signal })
   } finally {
     clearTimeout(timer)
   }
